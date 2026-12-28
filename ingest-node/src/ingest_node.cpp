@@ -7,7 +7,7 @@ bool IngestNode::ingest(const CanFrame& frame,
                         const std::string& source_id,
                         std::uint64_t simulation_time_ns,
                         std::uint64_t host_receive_monotonic_ns) {
-    if (!engine_ecu_frame_is_valid(frame)) {
+    if (!educational_frame_is_valid(frame)) {
         ++rejected_;
         return false;
     }

@@ -69,7 +69,7 @@ Unlisted pairs are ignored and leave the state unchanged.
 
 ## Tasks
 
-The P1 task model is a deterministic cooperative simulation. It is not FreeRTOS and it is not preemptive.
+P1 used a deterministic cooperative simulation. P4 runs the same Engine ECU work in FreeRTOS POSIX host tasks, released by the laboratory tick in the ADR-0004 order. That target is not a Cortex-M emulator and it is not preemptive hard real-time evidence.
 
 | Task | Period | Work |
 | --- | --- | --- |

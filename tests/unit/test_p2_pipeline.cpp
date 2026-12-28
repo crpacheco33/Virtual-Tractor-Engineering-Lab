@@ -180,7 +180,8 @@ TEST_CASE("snapshot reports live backend state") {
     const auto snapshot = api.handle("GET", "/snapshot", "");
     CHECK(snapshot.status == 200);
     CHECK(snapshot.body.find("engine_rpm") != std::string::npos);
-    CHECK(snapshot.body.find("cooperative-simulation") != std::string::npos);
+    CHECK(snapshot.body.find("freertos-posix-host") != std::string::npos);
+    CHECK(snapshot.body.find("transmission_ecu") != std::string::npos);
     CHECK(snapshot.body.find("\"backend\":\"sqlite\"") != std::string::npos);
 }
 

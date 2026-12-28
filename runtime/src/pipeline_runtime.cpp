@@ -41,6 +41,28 @@ const char* fault_name(EngineFaultCode fault) {
     return "UNKNOWN";
 }
 
+const char* source_id_for(std::uint32_t frame_id) {
+    if (frame_id == kTransmissionEcuFrameId) {
+        return "transmission-ecu-01";
+    }
+    if (frame_id == kHydraulicEcuFrameId) {
+        return "hydraulic-ecu-01";
+    }
+    if (frame_id == kVehicleControlFrameId) {
+        return "vehicle-control-unit-01";
+    }
+    return "engine-ecu-01";
+}
+
+std::string hex_id(std::uint32_t frame_id) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string out = "0x000";
+    out[2] = kHex[(frame_id >> 8u) & 0x0Fu];
+    out[3] = kHex[(frame_id >> 4u) & 0x0Fu];
+    out[4] = kHex[frame_id & 0x0Fu];
+    return out;
+}
+
 std::string hex_payload(const CanFrame& frame) {
     static constexpr char kHex[] = "0123456789abcdef";
     std::string out;
@@ -74,7 +96,7 @@ void PipelineRuntime::drain_pipeline() {
         }
         ingest_.ingest(*frame,
                        scc_.run_id(),
-                       "engine-ecu-01",
+                       source_id_for(frame->id),
                        laboratory_.clock().now_ns(),
                        host_monotonic_ns());
     }
@@ -260,7 +282,9 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"battery_voltage_v\":" << plant.battery_voltage_v << ','
         << "\"hydraulic_pressure_bar\":" << plant.hydraulic_pressure_bar << ','
         << "\"engine_running\":" << (plant.engine_running ? "true" : "false") << ','
-        << "\"cooling_loss\":" << (plant.cooling_loss ? "true" : "false")
+        << "\"cooling_loss\":" << (plant.cooling_loss ? "true" : "false") << ','
+        << "\"gear\":" << static_cast<unsigned>(plant.gear) << ','
+        << "\"hydraulic_valve_permille\":" << plant.hydraulic_valve_permille
         << "},"
         << "\"engine_ecu\":{"
         << "\"state\":\"" << state_name(ecu.state()) << "\","
@@ -268,14 +292,51 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"fault_latched\":" << (ecu.fault_latched() ? "true" : "false") << ','
         << "\"sequence\":" << ecu.sequence() << ','
         << "\"control_steps\":" << ecu.control_steps() << ','
+        << "\"task_model\":\"freertos-posix-host\""
+        << "},"
+        << "\"transmission_ecu\":{"
+        << "\"state\":\"" << state_name(laboratory_.transmission().state()) << "\","
+        << "\"gear\":" << static_cast<unsigned>(laboratory_.transmission().gear()) << ','
+        << "\"sequence\":" << laboratory_.transmission().sequence() << ','
+        << "\"control_steps\":" << laboratory_.transmission().control_steps() << ','
         << "\"task_model\":\"cooperative-simulation\""
         << "},"
-        << "\"tasks\":["
-        << "{\"name\":\"Engine Control\",\"period_ms\":10,\"model\":\"cooperative\"},"
-        << "{\"name\":\"Sensor Read\",\"period_ms\":20,\"model\":\"cooperative\"},"
-        << "{\"name\":\"CAN Tx\",\"period_ms\":100,\"model\":\"cooperative\"},"
-        << "{\"name\":\"Diagnostics\",\"period_ms\":1000,\"model\":\"cooperative\"}"
-        << "],"
+        << "\"hydraulic_ecu\":{"
+        << "\"state\":\"" << state_name(laboratory_.hydraulic().state()) << "\","
+        << "\"fault\":\"" << fault_name(laboratory_.hydraulic().fault()) << "\","
+        << "\"valve_permille\":" << laboratory_.hydraulic().valve_permille() << ','
+        << "\"sequence\":" << laboratory_.hydraulic().sequence() << ','
+        << "\"control_steps\":" << laboratory_.hydraulic().control_steps() << ','
+        << "\"task_model\":\"cooperative-simulation\""
+        << "},"
+        << "\"vehicle_control_unit\":{"
+        << "\"state\":\"" << state_name(laboratory_.vcu().state()) << "\","
+        << "\"engine_state\":\"" << state_name(laboratory_.vcu().engine_state()) << "\","
+        << "\"gear\":" << static_cast<unsigned>(laboratory_.vcu().gear()) << ','
+        << "\"sequence\":" << laboratory_.vcu().sequence() << ','
+        << "\"control_steps\":" << laboratory_.vcu().control_steps() << ','
+        << "\"task_model\":\"cooperative-simulation\""
+        << "},"
+        << "\"firmware\":{"
+        << "\"engine_target\":\"" << FreertosEngineTarget::instance().target_name() << "\","
+        << "\"qemu_cortex_m\":\"skipped\","
+        << "\"qemu_reason\":\"qemu-system-arm and arm-none-eabi-gcc are not available on this host\""
+        << "},"
+        << "\"tasks\":[";
+    const auto tasks = laboratory_.firmware_tasks();
+    for (std::size_t i = 0; i < tasks.size(); ++i) {
+        if (i != 0) {
+            out << ',';
+        }
+        out << "{\"name\":\"" << json_escape(tasks[i].name) << "\","
+            << "\"ecu\":\"" << json_escape(tasks[i].ecu) << "\","
+            << "\"period_ms\":" << tasks[i].period_ms << ','
+            << "\"priority\":" << tasks[i].priority << ','
+            << "\"run_count\":" << tasks[i].run_count << ','
+            << "\"state\":\"" << json_escape(tasks[i].state) << "\","
+            << "\"model\":\"" << json_escape(tasks[i].model) << "\"}";
+    }
+    out << "],"
         << "\"storage\":{"
         << "\"available\":" << (health.available ? "true" : "false") << ','
         << "\"backend\":\"" << json_escape(health.backend) << "\","
@@ -290,20 +351,49 @@ std::string PipelineRuntime::snapshot_json() {
         << "},"
         << "\"frames\":[";
     for (std::size_t i = 0; i < recent_frames_.size(); ++i) {
-        const auto decoded = decode_engine_ecu_frame(recent_frames_[i]);
+        const CanFrame& frame = recent_frames_[i];
         if (i != 0) {
             out << ',';
         }
         out << '{'
-            << "\"id\":\"0x100\","
-            << "\"payload_hex\":\"" << hex_payload(recent_frames_[i]) << "\","
-            << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
-            << "\"rpm\":" << decoded.signals.rpm << ','
-            << "\"coolant_temperature_c\":"
-            << (static_cast<double>(decoded.signals.temperature_centi_deg_c) / 100.0) << ','
-            << "\"sequence\":" << decoded.signals.sequence << ','
-            << "\"state\":\"" << state_name(decoded.signals.state) << "\""
-            << '}';
+            << "\"id\":\"" << hex_id(frame.id) << "\","
+            << "\"payload_hex\":\"" << hex_payload(frame) << "\",";
+        if (frame.id == kEngineEcuFrameId) {
+            const auto decoded = decode_engine_ecu_frame(frame);
+            out << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
+                << "\"rpm\":" << decoded.signals.rpm << ','
+                << "\"coolant_temperature_c\":"
+                << (static_cast<double>(decoded.signals.temperature_centi_deg_c) / 100.0) << ','
+                << "\"sequence\":" << decoded.signals.sequence << ','
+                << "\"state\":\"" << state_name(decoded.signals.state) << "\","
+                << "\"summary\":\"engine rpm/temperature\"";
+        } else if (frame.id == kTransmissionEcuFrameId) {
+            const auto decoded = decode_transmission_ecu_frame(frame);
+            out << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
+                << "\"rpm\":" << decoded.signals.rpm << ','
+                << "\"coolant_temperature_c\":0,"
+                << "\"sequence\":" << decoded.signals.sequence << ','
+                << "\"state\":\"" << state_name(decoded.signals.state) << "\","
+                << "\"summary\":\"gear " << static_cast<unsigned>(decoded.signals.gear) << "\"";
+        } else if (frame.id == kHydraulicEcuFrameId) {
+            const auto decoded = decode_hydraulic_ecu_frame(frame);
+            out << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
+                << "\"rpm\":0,"
+                << "\"coolant_temperature_c\":0,"
+                << "\"sequence\":" << decoded.signals.sequence << ','
+                << "\"state\":\"" << state_name(decoded.signals.state) << "\","
+                << "\"summary\":\"pressure "
+                << (static_cast<double>(decoded.signals.pressure_centi_bar) / 100.0) << " bar\"";
+        } else {
+            const auto decoded = decode_vehicle_control_frame(frame);
+            out << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
+                << "\"rpm\":0,"
+                << "\"coolant_temperature_c\":0,"
+                << "\"sequence\":" << decoded.signals.sequence << ','
+                << "\"state\":\"" << state_name(decoded.signals.state) << "\","
+                << "\"summary\":\"vcu gear " << static_cast<unsigned>(decoded.signals.gear) << "\"";
+        }
+        out << '}';
     }
     out << "]}";
     return out.str();

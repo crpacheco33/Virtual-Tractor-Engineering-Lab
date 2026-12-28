@@ -21,6 +21,8 @@ struct PlantSnapshot {
     double hydraulic_pressure_bar = 0.0;
     bool engine_running = false;
     bool cooling_loss = false;
+    std::uint8_t gear = 1;
+    std::uint16_t hydraulic_valve_permille = 0;
 };
 
 class Plant {
@@ -29,6 +31,8 @@ public:
     void set_engine_running(bool running);
     void set_load_percent(double load_percent);
     void apply_actuators(std::uint16_t cooling_pwm_permille, std::uint16_t throttle_pwm_permille);
+    void apply_transmission_gear(std::uint8_t gear);
+    void apply_hydraulic_valve(std::uint16_t valve_pwm_permille);
     void inject_fault(PlantFault fault);
     void clear_fault(PlantFault fault);
     void step(std::uint64_t delta_ns);
@@ -45,6 +49,8 @@ private:
     double fuel_level_percent_ = 100.0;
     std::uint16_t cooling_pwm_permille_ = 0;
     std::uint16_t throttle_pwm_permille_ = 0;
+    std::uint8_t gear_ = 1;
+    std::uint16_t hydraulic_valve_permille_ = 0;
 };
 
 }  // namespace vtel

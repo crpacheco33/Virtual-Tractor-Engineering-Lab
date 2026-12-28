@@ -23,7 +23,7 @@ A disconnected or unsubscribed consumer is not an error for the publisher.
 
 ## Frame rules
 
-The P1 Engine ECU publishes educational ID `0x100` as specified in `common/contracts/README.md`. That frame is not J1939.
+The P1 Engine ECU publishes educational ID `0x100` as specified in `common/contracts/README.md`. P4 adds educational IDs `0x200`, `0x300`, and `0x400`. Those frames are not J1939.
 
 Malformed frames are rejected by validation before delivery. Injected drops, when enabled, increment a bus drop counter and do not rewrite payload bytes.
 

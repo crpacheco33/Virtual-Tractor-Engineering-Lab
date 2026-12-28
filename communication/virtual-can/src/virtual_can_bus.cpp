@@ -36,7 +36,7 @@ void VirtualCanBus::unsubscribe(SubscriberId subscriber_id) {
 }
 
 bool VirtualCanBus::send(const CanFrame& frame) {
-    if (frame.id == kEngineEcuFrameId && !engine_ecu_frame_is_valid(frame)) {
+    if (!educational_frame_is_valid(frame)) {
         return false;
     }
 

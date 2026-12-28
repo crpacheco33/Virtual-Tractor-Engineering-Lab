@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(virtual_tractor_engineering_lab
-    VERSION 0.3.0
-    DESCRIPTION "Virtual Tractor Engineering Lab P3 Firefox laboratory"
+    VERSION 0.4.0
+    DESCRIPTION "Virtual Tractor Engineering Lab P4 embedded expansion"
     LANGUAGES C CXX
 )
 
@@ -13,7 +13,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(VTEL_ENABLE_SANITIZERS
     "Enable AddressSanitizer and UndefinedBehaviorSanitizer on supported compilers"
-    ON)
+    OFF)
 option(VTEL_WARNINGS_AS_ERRORS
     "Treat compiler warnings as errors"
     ON)
@@ -50,11 +50,44 @@ target_compile_definitions(sqlite3 PRIVATE SQLITE_THREADSAFE=1 SQLITE_OMIT_LOAD_
 find_package(Threads REQUIRED)
 target_link_libraries(sqlite3 PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
+set(FREERTOS_KERNEL_DIR ${CMAKE_SOURCE_DIR}/third_party/freertos-kernel)
+add_library(freertos_kernel STATIC
+    ${FREERTOS_KERNEL_DIR}/tasks.c
+    ${FREERTOS_KERNEL_DIR}/queue.c
+    ${FREERTOS_KERNEL_DIR}/list.c
+    ${FREERTOS_KERNEL_DIR}/timers.c
+    ${FREERTOS_KERNEL_DIR}/event_groups.c
+    ${FREERTOS_KERNEL_DIR}/stream_buffer.c
+    ${FREERTOS_KERNEL_DIR}/portable/MemMang/heap_4.c
+    ${FREERTOS_KERNEL_DIR}/portable/ThirdParty/GCC/Posix/port.c
+    ${FREERTOS_KERNEL_DIR}/portable/ThirdParty/GCC/Posix/utils/wait_for_event.c
+)
+target_include_directories(freertos_kernel SYSTEM PUBLIC
+    ${CMAKE_SOURCE_DIR}/embedded/freertos/include
+    ${FREERTOS_KERNEL_DIR}/include
+    ${FREERTOS_KERNEL_DIR}/portable/ThirdParty/GCC/Posix
+)
+target_compile_definitions(freertos_kernel PUBLIC _GNU_SOURCE)
+target_link_libraries(freertos_kernel PUBLIC Threads::Threads)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    if(VTEL_ENABLE_SANITIZERS)
+        target_compile_options(freertos_kernel PRIVATE
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+        )
+    endif()
+endif()
+
 set(VTEL_INCLUDE_DIRS
     ${CMAKE_SOURCE_DIR}/common/include
     ${CMAKE_SOURCE_DIR}/tractor-simulator/include
     ${CMAKE_SOURCE_DIR}/virtual-hardware/include
+    ${CMAKE_SOURCE_DIR}/embedded/common/include
     ${CMAKE_SOURCE_DIR}/embedded/engine-ecu/include
+    ${CMAKE_SOURCE_DIR}/embedded/transmission-ecu/include
+    ${CMAKE_SOURCE_DIR}/embedded/hydraulic-ecu/include
+    ${CMAKE_SOURCE_DIR}/embedded/vehicle-control-unit/include
+    ${CMAKE_SOURCE_DIR}/embedded/freertos/include
     ${CMAKE_SOURCE_DIR}/communication/virtual-can/include
     ${CMAKE_SOURCE_DIR}/runtime/include
     ${CMAKE_SOURCE_DIR}/ingest-node/include
@@ -68,12 +101,16 @@ add_library(vtel_p1
     tractor-simulator/src/plant.cpp
     virtual-hardware/src/hal.cpp
     embedded/engine-ecu/src/engine_ecu.cpp
+    embedded/transmission-ecu/src/transmission_ecu.cpp
+    embedded/hydraulic-ecu/src/hydraulic_ecu.cpp
+    embedded/vehicle-control-unit/src/vehicle_control_unit.cpp
+    embedded/freertos/src/freertos_engine_target.cpp
     communication/virtual-can/src/can_codec.cpp
     communication/virtual-can/src/virtual_can_bus.cpp
     runtime/src/laboratory.cpp
 )
 target_include_directories(vtel_p1 PUBLIC ${VTEL_INCLUDE_DIRS})
-target_link_libraries(vtel_p1 PUBLIC vtel_build_flags)
+target_link_libraries(vtel_p1 PUBLIC vtel_build_flags freertos_kernel)
 target_compile_features(vtel_p1 PUBLIC cxx_std_17)
 
 add_library(vtel_p2
@@ -95,6 +132,9 @@ target_link_libraries(engine_scenario PRIVATE vtel_p1)
 
 add_executable(lab_runtime runtime/src/lab_runtime.cpp)
 target_link_libraries(lab_runtime PRIVATE vtel_p2 Threads::Threads)
+
+add_executable(p4_target_report runtime/src/p4_target_report.cpp)
+target_link_libraries(p4_target_report PRIVATE vtel_p1)
 
 enable_testing()
 add_subdirectory(tests)

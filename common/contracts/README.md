@@ -87,6 +87,43 @@ A frame is valid only if all of the following hold:
 
 Invalid frames are rejected by the decoder. They are not published as live `good` telemetry.
 
+## Educational Transmission ECU frame `0x200`
+
+- Identifier: `0x200`
+- Format: standard 11-bit
+- DLC: exactly 8
+- Byte order: little-endian for multi-byte fields
+- Not J1939 and not manufacturer-specific
+
+| Offset | Size | Field | Encoding |
+| --- | --- | --- | --- |
+| 0 | 1 | `state_id` | Same educational state identifiers as `0x100` |
+| 1 | 1 | `gear` | `0` neutral, `1..4` educational gears |
+| 2 | 2 | `rpm` | `uint16` little-endian |
+| 4 | 2 | `speed` | `uint16` little-endian, hundredths of km/h |
+| 6 | 2 | `sequence` | `uint16` little-endian |
+
+## Educational Hydraulic ECU frame `0x300`
+
+| Offset | Size | Field | Encoding |
+| --- | --- | --- | --- |
+| 0 | 1 | `state_id` | Same educational state identifiers as `0x100` |
+| 1 | 1 | `fault_code` | Same educational fault codes as `0x100` |
+| 2 | 2 | `pressure` | `uint16` little-endian, hundredths of a bar |
+| 4 | 2 | `valve` | `uint16` little-endian, 0 to 1000 permille |
+| 6 | 2 | `sequence` | `uint16` little-endian |
+
+## Educational VCU frame `0x400`
+
+| Offset | Size | Field | Encoding |
+| --- | --- | --- | --- |
+| 0 | 1 | `state_id` | VCU operating state |
+| 1 | 1 | `engine_state` | Last accepted Engine ECU state |
+| 2 | 1 | `gear` | Last accepted Transmission gear |
+| 3 | 1 | `flags` | Bit 0 engine running, bit 1 engine FAULT |
+| 4 | 2 | `speed` | `uint16` little-endian, hundredths of km/h |
+| 6 | 2 | `sequence` | `uint16` little-endian |
+
 ## Normalized telemetry record
 
 See `schemas/telemetry_record.schema.json`. `sequence` and `simulation_time_ns` are decimal strings.

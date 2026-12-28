@@ -9,6 +9,7 @@ add_executable(vtel_unit_tests
     unit/test_hal_and_can.cpp
     unit/test_ecu_and_isolation.cpp
     unit/test_p2_pipeline.cpp
+    unit/test_p4_embedded.cpp
 )
 target_link_libraries(vtel_unit_tests PRIVATE vtel_p2)
 target_include_directories(vtel_unit_tests SYSTEM PRIVATE
@@ -19,3 +20,7 @@ add_test(NAME vtel_unit_tests COMMAND vtel_unit_tests)
 add_test(NAME engine_scenario COMMAND engine_scenario)
 
 add_test(NAME p2_vertical_slice COMMAND lab_runtime --self-test --db ${CMAKE_BINARY_DIR}/p2_vertical_slice.sqlite)
+
+add_test(NAME p4_freertos_host COMMAND p4_target_report)
+add_test(NAME p4_qemu_cortex_m COMMAND p4_target_report --qemu)
+set_tests_properties(p4_qemu_cortex_m PROPERTIES SKIP_RETURN_CODE 77)

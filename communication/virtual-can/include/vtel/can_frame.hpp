@@ -7,7 +7,11 @@
 namespace vtel {
 
 inline constexpr std::uint32_t kEngineEcuFrameId = 0x100;
+inline constexpr std::uint32_t kTransmissionEcuFrameId = 0x200;
+inline constexpr std::uint32_t kHydraulicEcuFrameId = 0x300;
+inline constexpr std::uint32_t kVehicleControlFrameId = 0x400;
 inline constexpr std::uint8_t kEngineEcuFrameDlc = 8;
+inline constexpr std::uint8_t kEducationalFrameDlc = 8;
 
 enum class FrameFormat {
     Standard = 0,
@@ -56,9 +60,59 @@ struct DecodeResult {
     std::string reason;
 };
 
+struct TransmissionEcuSignals {
+    EngineStateId state = EngineStateId::Initializing;
+    std::uint8_t gear = 0;
+    std::uint16_t rpm = 0;
+    std::uint16_t speed_centi_kph = 0;
+    std::uint16_t sequence = 0;
+};
+
+struct HydraulicEcuSignals {
+    EngineStateId state = EngineStateId::Initializing;
+    EngineFaultCode fault = EngineFaultCode::None;
+    std::uint16_t pressure_centi_bar = 0;
+    std::uint16_t valve_permille = 0;
+    std::uint16_t sequence = 0;
+};
+
+struct VehicleControlSignals {
+    EngineStateId state = EngineStateId::Initializing;
+    EngineStateId engine_state = EngineStateId::Initializing;
+    std::uint8_t gear = 0;
+    std::uint8_t flags = 0;
+    std::uint16_t speed_centi_kph = 0;
+    std::uint16_t sequence = 0;
+};
+
+struct TransmissionDecodeResult {
+    DecodeQuality quality = DecodeQuality::Invalid;
+    TransmissionEcuSignals signals{};
+    std::string reason;
+};
+
+struct HydraulicDecodeResult {
+    DecodeQuality quality = DecodeQuality::Invalid;
+    HydraulicEcuSignals signals{};
+    std::string reason;
+};
+
+struct VehicleControlDecodeResult {
+    DecodeQuality quality = DecodeQuality::Invalid;
+    VehicleControlSignals signals{};
+    std::string reason;
+};
+
 CanFrame encode_engine_ecu_frame(const EngineEcuSignals& signals);
 DecodeResult decode_engine_ecu_frame(const CanFrame& frame);
 bool engine_ecu_frame_is_valid(const CanFrame& frame);
+CanFrame encode_transmission_ecu_frame(const TransmissionEcuSignals& signals);
+TransmissionDecodeResult decode_transmission_ecu_frame(const CanFrame& frame);
+CanFrame encode_hydraulic_ecu_frame(const HydraulicEcuSignals& signals);
+HydraulicDecodeResult decode_hydraulic_ecu_frame(const CanFrame& frame);
+CanFrame encode_vehicle_control_frame(const VehicleControlSignals& signals);
+VehicleControlDecodeResult decode_vehicle_control_frame(const CanFrame& frame);
+bool educational_frame_is_valid(const CanFrame& frame);
 std::uint16_t next_sequence(std::uint16_t sequence);
 
 }  // namespace vtel

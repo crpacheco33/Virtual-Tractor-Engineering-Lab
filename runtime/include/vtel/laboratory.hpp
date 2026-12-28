@@ -1,9 +1,13 @@
 #pragma once
 
 #include "vtel/engine_ecu.hpp"
+#include "vtel/freertos_engine_target.hpp"
 #include "vtel/hal_context.hpp"
+#include "vtel/hydraulic_ecu.hpp"
 #include "vtel/plant.hpp"
 #include "vtel/simulation_clock.hpp"
+#include "vtel/transmission_ecu.hpp"
+#include "vtel/vehicle_control_unit.hpp"
 #include "vtel/virtual_can_bus.hpp"
 
 #include <cstdint>
@@ -44,8 +48,12 @@ public:
     const SimulationClock& clock() const { return clock_; }
     const Plant& plant() const { return plant_; }
     const EngineEcu& ecu() const { return ecu_; }
+    const TransmissionEcu& transmission() const { return transmission_; }
+    const HydraulicEcu& hydraulic() const { return hydraulic_; }
+    const VehicleControlUnit& vcu() const { return vcu_; }
     VirtualCanBus& bus() { return bus_; }
-    HalContext& hal() { return hal_; }
+    HalContext& hal() { return engine_hal_; }
+    std::vector<FirmwareTaskObservation> firmware_tasks() const;
 
     VirtualCanBus::SubscriberId subscribe_analyzer();
     VirtualCanBus::SubscriberId subscribe_pipeline();
@@ -61,12 +69,21 @@ public:
 private:
     void record_trace();
     void latch_pending_inputs();
+    void attach_hardware();
+    void sample_sensors(const PlantSnapshot& snapshot);
+    void latch_actuators();
 
     SimulationClock clock_{};
     Plant plant_{};
     VirtualCanBus bus_{};
-    HalContext hal_{};
+    HalContext engine_hal_{HalProfile::Engine};
+    HalContext transmission_hal_{HalProfile::Transmission};
+    HalContext hydraulic_hal_{HalProfile::Hydraulic};
+    HalContext vcu_hal_{HalProfile::VehicleControl};
     EngineEcu ecu_;
+    TransmissionEcu transmission_;
+    HydraulicEcu hydraulic_;
+    VehicleControlUnit vcu_;
     VirtualCanBus::SubscriberId analyzer_id_ = 0;
     VirtualCanBus::SubscriberId pipeline_id_ = 0;
     bool analyzer_connected_ = false;

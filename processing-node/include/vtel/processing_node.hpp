@@ -7,6 +7,7 @@
 #include <deque>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace vtel {
@@ -31,11 +32,16 @@ public:
     void reset();
 
 private:
+    void note_sequence(const RawFrameRecord& raw,
+                       DecodeQuality quality,
+                       std::uint16_t sequence,
+                       const std::string& reason,
+                       ProcessResult& result);
+
     bool live_connected_ = true;
     std::deque<TelemetryRecord> live_;
     std::uint64_t live_drops_ = 0;
-    bool have_last_sequence_ = false;
-    std::uint16_t last_sequence_ = 0;
+    std::unordered_map<std::string, std::uint16_t> last_sequence_;
 };
 
 }  // namespace vtel

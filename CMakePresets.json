@@ -9,9 +9,24 @@
     {
       "name": "dev",
       "displayName": "Unprivileged developer build",
-      "description": "Debug Ninja build with warnings as errors and compatible sanitizers. Does not require administrative privileges.",
+      "description": "Debug Ninja build with warnings as errors. Sanitizers are off because the verified FreeRTOS POSIX host target is incompatible with ASan signal interception. Does not require administrative privileges.",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/dev",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_CXX_STANDARD": "17",
+        "CMAKE_CXX_STANDARD_REQUIRED": "ON",
+        "CMAKE_CXX_EXTENSIONS": "OFF",
+        "VTEL_ENABLE_SANITIZERS": "OFF",
+        "VTEL_WARNINGS_AS_ERRORS": "ON"
+      }
+    },
+    {
+      "name": "sanitize",
+      "displayName": "Optional sanitizer build",
+      "description": "Same as dev, with AddressSanitizer and UndefinedBehaviorSanitizer. The FreeRTOS POSIX port can report LeakSanitizer pthread-key leaks and SIGALRM delivery to non-FreeRTOS threads under ASan.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/sanitize",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "CMAKE_CXX_STANDARD": "17",
@@ -26,12 +41,23 @@
     {
       "name": "dev",
       "configurePreset": "dev"
+    },
+    {
+      "name": "sanitize",
+      "configurePreset": "sanitize"
     }
   ],
   "testPresets": [
     {
       "name": "dev",
       "configurePreset": "dev",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "sanitize",
+      "configurePreset": "sanitize",
       "output": {
         "outputOnFailure": true
       }

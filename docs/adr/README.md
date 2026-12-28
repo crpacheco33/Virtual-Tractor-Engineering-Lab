@@ -19,3 +19,4 @@ ADRs record accepted P0 decisions. Later milestones may add ADRs; they should no
 | [0013](0013-p2-transport-and-process-model.md) | P2 transport and process model | Accepted |
 | [0014](0014-sqlite-baseline-storage.md) | SQLite baseline storage | Accepted |
 | [0015](0015-p3-firefox-laboratory.md) | P3 Firefox laboratory | Accepted |
+| [0016](0016-p4-freertos-host-target.md) | P4 FreeRTOS host target and additional ECUs | Accepted |

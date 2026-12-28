@@ -1,6 +1,6 @@
 # Development backlog
 
-P0–P2 are complete. P3 is implemented and awaiting review. Later milestones stay listed so dependencies remain visible.
+P0–P3 are complete. P4 is implemented and awaiting review. Later milestones stay listed so dependencies remain visible.
 
 ## P0 — Planning and repository foundation
 
@@ -54,11 +54,19 @@ P0–P2 are complete. P3 is implemented and awaiting review. Later milestones st
 | P3-02 | Firefox laboratory dashboard | P3-01 | Start, throttle, inspect ECU, observe backend telemetry |
 | P3-03 | Fault injection and historic query views | P3-02 | Cooling loss latches FAULT; storage query returns recorded rows |
 
+## P4 — Embedded expansion
+
+| ID | Task | Depends on | Tests |
+| --- | --- | --- | --- |
+| P4-01 | Verify host FreeRTOS/QEMU/ARM capabilities | P1 interfaces | Missing QEMU/ARM tools skip; POSIX FreeRTOS runs |
+| P4-02 | Transmission, Hydraulic, and VCU ECUs | P4-01 | HAL isolation; plant gear and valve coupling |
+| P4-03 | FreeRTOS Engine ECU host target | P4-01 | Task run counts; cooling-loss FAULT still latches |
+| P4-04 | Snapshot, ingest, and UI observation | P4-03 | `/snapshot` reports FreeRTOS tasks and additional frames |
+
 ## Later milestones
 
 | Milestone | Depends on | Notes |
 | --- | --- | --- |
-| P4 FreeRTOS / emulator | P1 interfaces | Requires a verified target spike |
 | P5 SocketCAN and J1939 subset | P2 contracts | `0x100` remains educational |
 | P6 real-time experiments | Unprivileged suite | Missing RT features are skipped |
 | P7 storage and distribution | P2 | SPDK uses an isolated disposable device only |
@@ -66,7 +74,7 @@ P0–P2 are complete. P3 is implemented and awaiting review. Later milestones st
 
 ## Outstanding verification
 
-- FreeRTOS port and QEMU coupling to the host plant
+- QEMU Cortex-M coupling to the host plant
 - Host `PREEMPT_RT` and `SCHED_FIFO` availability
 - Isolated QEMU NVMe for any future SPDK work
 - Project license confirmation

@@ -17,6 +17,8 @@ export interface PlantSnapshot {
   hydraulic_pressure_bar: number
   engine_running: boolean
   cooling_loss: boolean
+  gear: number
+  hydraulic_valve_permille: number
 }
 
 export interface EngineEcuSnapshot {
@@ -30,7 +32,11 @@ export interface EngineEcuSnapshot {
 
 export interface TaskSnapshot {
   name: string
+  ecu: string
   period_ms: number
+  priority: number
+  run_count: number
+  state: string
   model: string
 }
 
@@ -42,6 +48,18 @@ export interface FrameSnapshot {
   coolant_temperature_c: number
   sequence: number
   state: string
+  summary: string
+}
+
+export interface AdditionalEcuSnapshot {
+  state: string
+  task_model: string
+  sequence: number
+  control_steps: number
+  gear?: number
+  fault?: string
+  valve_permille?: number
+  engine_state?: string
 }
 
 export interface LabSnapshot {
@@ -53,6 +71,14 @@ export interface LabSnapshot {
   simulation_time_ns: string
   plant: PlantSnapshot
   engine_ecu: EngineEcuSnapshot
+  transmission_ecu: AdditionalEcuSnapshot
+  hydraulic_ecu: AdditionalEcuSnapshot
+  vehicle_control_unit: AdditionalEcuSnapshot
+  firmware: {
+    engine_target: string
+    qemu_cortex_m: string
+    qemu_reason: string
+  }
   tasks: TaskSnapshot[]
   storage: {
     available: boolean

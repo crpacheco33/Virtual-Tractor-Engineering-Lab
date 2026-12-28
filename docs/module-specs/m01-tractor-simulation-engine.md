@@ -24,10 +24,12 @@ The plant owns physical state. It accepts driver inputs, actuator effects, and p
 | `engine_rpm` | rpm | First-order response to throttle and load while running |
 | `coolant_temperature_c` | degC | First-order thermal model with heat input and rejection |
 | `engine_load` | percent | Follows the load input while running, otherwise 0 |
-| `vehicle_speed_kph` | km/h | Simple function of rpm while running; not a vehicle-dynamics model |
+| `vehicle_speed_kph` | km/h | `rpm * gear_ratio` while running; educational ratios, not vehicle dynamics |
 | `fuel_level_percent` | percent | Decreases slowly with rpm while running |
 | `battery_voltage_v` | V | Higher while running, lower while stopped |
-| `hydraulic_pressure_bar` | bar | Simple function of rpm while running |
+| `hydraulic_pressure_bar` | bar | Pump pressure scaled by the Hydraulic ECU valve command |
+| `gear` | gear | Latched Transmission gear, default 1 after reset |
+| `hydraulic_valve_permille` | permille | Latched Hydraulic valve command |
 
 All fields are documented and dimensionally consistent. Unused complexity is rejected.
 

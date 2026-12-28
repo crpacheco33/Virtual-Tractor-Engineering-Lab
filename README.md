@@ -2,7 +2,7 @@
 
 Virtual Tractor Engineering Lab is a local, educational simulation of agricultural tractor software and electronics. The goal is an engineering laboratory in which a developer can trace a virtual sensor reading through firmware, CAN communication, and a later telemetry pipeline, then inspect faults and recorded behavior.
 
-This repository currently contains the **P3 Firefox laboratory MVP**. A local browser UI operates the virtual tractor, inspects the Engine ECU, and reads live and recorded telemetry from the backend.
+This repository currently contains the **P4 embedded expansion**. A local browser UI operates the virtual tractor, inspects Engine, Transmission, Hydraulic, and VCU nodes, and reads live and recorded telemetry from the backend. The Engine ECU runs on a verified FreeRTOS POSIX host target.
 
 ## What this project is
 
@@ -25,10 +25,11 @@ This repository currently contains the **P3 Firefox laboratory MVP**. A local br
 | P0 — Planning and repository foundation | Complete |
 | P1 — Deterministic tractor and Engine ECU | Complete |
 | P2 — Telemetry vertical slice | Complete |
-| P3 — Interactive Firefox MVP | Complete, pending review |
-| P4 and later | Not started |
+| P3 — Interactive Firefox MVP | Complete |
+| P4 — Embedded expansion | Complete, pending review |
+| P5 and later | Not started |
 
-P1–P3 are the first usable release. FreeRTOS, QEMU, SocketCAN, J1939, SPDK, and PREEMPT_RT remain later learning milestones.
+P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. QEMU Cortex-M, SocketCAN, J1939, SPDK, and PREEMPT_RT remain later learning milestones. Missing QEMU or ARM tools are reported as skipped.
 
 ## Documentation
 
@@ -57,7 +58,7 @@ On Ubuntu, the C++ tools can be installed once with the distribution packages `c
 
 Optional later tools such as SocketCAN/`vcan`, `SCHED_FIFO`, QEMU, and SPDK are out of the default profile. Missing capabilities must be reported as skipped, not simulated as native results.
 
-The C++ build vendors doctest 2.5.3 and the SQLite 3.55.0 amalgamation. Configure, compile, and CTest do not require network access. The first `npm install` for the UI uses the committed lockfile and may need network access unless `web-interface/node_modules` is already present.
+The C++ build vendors doctest 2.5.3, the SQLite 3.55.0 amalgamation, and FreeRTOS-Kernel V11.3.3. Configure, compile, and CTest do not require network access. The first `npm install` for the UI uses the committed lockfile and may need network access unless `web-interface/node_modules` is already present.
 
 ## Build and test
 
@@ -69,7 +70,7 @@ cmake --build --preset dev
 ctest --preset dev
 ```
 
-The `dev` preset configures a Debug Ninja build with C++17, compiler warnings treated as errors, and AddressSanitizer plus UndefinedBehaviorSanitizer enabled.
+The `dev` preset configures a Debug Ninja build with C++17 and compiler warnings treated as errors. Sanitizers stay off in the default profile because the verified FreeRTOS POSIX port is incompatible with the current ASan signal interceptors on this host. An optional `sanitize` preset remains available and is not the FreeRTOS verification profile.
 
 Run the P1 CLI scenario with:
 

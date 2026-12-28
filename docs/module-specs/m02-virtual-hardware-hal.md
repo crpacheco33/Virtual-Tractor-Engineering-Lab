@@ -41,7 +41,15 @@ Each ECU receives its own context. Contexts are independent. There is no process
 | ADC | 1 | Engine rpm |
 | PWM | 0 | Cooling actuator command, 0 to 1000 permille |
 | PWM | 1 | Throttle actuator command, 0 to 1000 permille |
-| GPIO | any | Unsupported in P1; returns `VTEL_HAL_UNSUPPORTED_CHANNEL` |
+| GPIO | any | Unsupported on the Engine context; returns `VTEL_HAL_UNSUPPORTED_CHANNEL` |
+
+## Additional P4 contexts
+
+| Context | ADC | PWM / GPIO |
+| --- | --- | --- |
+| Transmission | 0 RPM, 1 speed 0..80 km/h | GPIO 0..2 gear bits |
+| Hydraulic | 0 pressure 0..250 bar | PWM 0 valve; GPIO 0 engine running |
+| VCU | 0 RPM | GPIO 0 engine running |
 
 ADC channel 0 converts temperature with a documented linear mapping and 12-bit range. Raw `0` is `-40.00 degC` and raw `4095` is `150.00 degC`:
 

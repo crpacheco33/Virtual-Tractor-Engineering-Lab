@@ -1,6 +1,6 @@
 # Web interface
 
-React + TypeScript + Vite laboratory UI for the P3 Firefox MVP.
+React + TypeScript + Vite laboratory UI for the local tractor laboratory. P4 shows FreeRTOS Engine task observations and additional ECU snapshots from the backend.
 
 ## Build
 

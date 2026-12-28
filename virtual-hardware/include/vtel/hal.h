@@ -25,8 +25,15 @@ typedef struct VtelCanFrameC {
 enum {
     VTEL_HAL_ADC_COOLANT_TEMPERATURE = 0,
     VTEL_HAL_ADC_ENGINE_RPM = 1,
+    VTEL_HAL_ADC_VEHICLE_SPEED = 1,
+    VTEL_HAL_ADC_HYDRAULIC_PRESSURE = 0,
     VTEL_HAL_PWM_COOLING = 0,
-    VTEL_HAL_PWM_THROTTLE = 1
+    VTEL_HAL_PWM_THROTTLE = 1,
+    VTEL_HAL_PWM_HYDRAULIC_VALVE = 0,
+    VTEL_HAL_GPIO_GEAR_BIT0 = 0,
+    VTEL_HAL_GPIO_GEAR_BIT1 = 1,
+    VTEL_HAL_GPIO_GEAR_BIT2 = 2,
+    VTEL_HAL_GPIO_ENGINE_RUNNING = 0
 };
 
 VtelHalStatus vtel_hal_adc_read(VtelHalContext* ctx, uint8_t channel, uint16_t* out_raw);

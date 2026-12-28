@@ -86,23 +86,17 @@ function simSeconds(ns: string): number {
   return Number.isFinite(seconds) ? seconds : 0
 }
 
-function taskState(name: string, snapshot: LabSnapshot | null): string {
+function taskState(task: { name: string; state?: string }, snapshot: LabSnapshot | null): string {
   if (!snapshot || snapshot.run_state === 'idle' || snapshot.run_state === 'stopped') {
     return 'Idle'
   }
   if (snapshot.run_state === 'paused') {
     return 'Paused'
   }
-  if (name === 'Engine Control') {
-    if (snapshot.engine_ecu.state === 'FAULT') {
-      return 'Fault'
-    }
-    if (snapshot.plant.engine_running) {
-      return 'Running'
-    }
-    return 'Standby'
+  if (task.state) {
+    return task.state
   }
-  return snapshot.plant.engine_running || snapshot.run_state === 'running' ? 'Ready' : 'Idle'
+  return snapshot.run_state === 'running' ? 'Ready' : 'Idle'
 }
 
 function taskOrder(name: string): number {
@@ -115,7 +109,16 @@ function taskOrder(name: string): number {
   if (name === 'CAN Tx') {
     return 3
   }
-  return 4
+  if (name === 'Diagnostics') {
+    return 4
+  }
+  if (name === 'Transmission Control') {
+    return 5
+  }
+  if (name === 'Hydraulic Control') {
+    return 6
+  }
+  return 7
 }
 
 function scheduleBlocks(periodMs: number, color: string) {
@@ -252,7 +255,7 @@ export default function App() {
         </div>
         <div className="stack">
           <span>Embedded</span>
-          <span>Cooperative tasks</span>
+          <span>FreeRTOS POSIX host</span>
           <span>Educational CAN</span>
           <span>Telemetry</span>
           <span>SQLite storage</span>
@@ -294,7 +297,8 @@ export default function App() {
                 <div>Engine: {stale ? 'stale' : snapshot?.plant.engine_running ? 'Running' : 'Stopped'}</div>
                 <div>RPM: {stale ? '—' : snapshot ? `${snapshot.plant.engine_rpm.toFixed(0)} RPM` : '—'}</div>
                 <div>Hydraulic: {stale ? '—' : `${hydraulic.toFixed(1)} bar`}</div>
-                <div>CAN bus: educational 0x100</div>
+                <div>Gear: {stale ? '—' : snapshot?.plant.gear ?? '—'}</div>
+                <div>CAN bus: educational 0x100 / 0x200 / 0x300 / 0x400</div>
                 <div>Data logging: {snapshot?.storage.available ? 'Active' : 'Unavailable'}</div>
                 <div>Provenance: {snapshot?.provenance ?? 'unknown'}</div>
               </div>
@@ -312,7 +316,7 @@ export default function App() {
                     {stale ? 'STALE' : snapshot?.engine_ecu.state ?? 'NO DATA'}
                   </span>
                 </div>
-                <p className="note">Cooperative simulation of the Engine ECU. Other labeled ECUs are later milestones.</p>
+                <p className="note">Engine ECU tasks run on the FreeRTOS POSIX host target and are released by the laboratory tick. Transmission, Hydraulic, and VCU remain cooperative simulation nodes.</p>
                 <table>
                   <thead>
                     <tr>
@@ -328,8 +332,8 @@ export default function App() {
                         <td>{task.name}</td>
                         <td>{taskOrder(task.name)}</td>
                         <td>
-                          <span className={`dot ${taskState(task.name, snapshot) === 'Running' ? 'on' : ''}`} />
-                          {taskState(task.name, snapshot)}
+                          <span className={`dot ${taskState(task, snapshot) === 'Running' ? 'on' : ''}`} />
+                          {taskState(task, snapshot)}
                         </td>
                         <td>{task.period_ms} ms</td>
                       </tr>
@@ -340,9 +344,9 @@ export default function App() {
 
               <div className="card">
                 <div className="card-head">
-                  <h3>Cooperative timeline (100 ms window)</h3>
+                  <h3>Educational timeline (100 ms window)</h3>
                 </div>
-                <p className="note">Schedule model from documented periods and current simulation time. This is not a CPU occupancy measurement.</p>
+                <p className="note">Period markers from documented educational periods. FreeRTOS Engine tasks are observed separately through run counts and blocked/running state. This is not a CPU occupancy measurement.</p>
                 <div className="schedule">
                   {(snapshot?.tasks ?? [])
                     .filter((task) => task.period_ms <= 100)
@@ -425,12 +429,12 @@ export default function App() {
               <div className="flow">
                 <div className="flow-card">
                   <strong>Tractor ECUs</strong>
-                  <span>Engine ECU · cooperative tasks</span>
+                  <span>Engine FreeRTOS · Transmission / Hydraulic / VCU</span>
                 </div>
                 <div className="flow-arrow">→</div>
                 <div className="flow-card">
                   <strong>Virtual CAN</strong>
-                  <span>Educational frame 0x100</span>
+                  <span>Educational frames 0x100–0x400</span>
                 </div>
                 <div className="flow-arrow">→</div>
                 <div className="flow-card">
@@ -473,15 +477,20 @@ export default function App() {
 
         {view === 'ecu' && (
           <section className="panel">
-            <h2>ECU Inspector — Engine ECU</h2>
-            <p className="note">P3 implements the Engine ECU. Other ECUs remain later milestones and show no live values.</p>
+            <h2>ECU Inspector</h2>
+            <p className="note">Engine values come from the FreeRTOS POSIX host target. Transmission, Hydraulic, and VCU values come from cooperative ECU snapshots. QEMU Cortex-M is skipped on this host.</p>
             <div className="kv">
-              <div>State: {stale ? 'stale' : snapshot?.engine_ecu.state}</div>
-              <div>Fault: {stale ? 'stale' : snapshot?.engine_ecu.fault}</div>
+              <div>Engine state: {stale ? 'stale' : snapshot?.engine_ecu.state}</div>
+              <div>Engine fault: {stale ? 'stale' : snapshot?.engine_ecu.fault}</div>
               <div>Latched: {snapshot?.engine_ecu.fault_latched ? 'yes' : 'no'}</div>
-              <div>Control steps: {snapshot?.engine_ecu.control_steps ?? '—'}</div>
-              <div>Task model: {snapshot?.engine_ecu.task_model ?? '—'}</div>
-              <div>Sequence: {snapshot?.engine_ecu.sequence ?? '—'}</div>
+              <div>Engine control steps: {snapshot?.engine_ecu.control_steps ?? '—'}</div>
+              <div>Engine task model: {snapshot?.engine_ecu.task_model ?? '—'}</div>
+              <div>Engine sequence: {snapshot?.engine_ecu.sequence ?? '—'}</div>
+              <div>Transmission: {snapshot?.transmission_ecu.state ?? '—'} · gear {snapshot?.transmission_ecu.gear ?? '—'}</div>
+              <div>Hydraulic: {snapshot?.hydraulic_ecu.state ?? '—'} · valve {snapshot?.hydraulic_ecu.valve_permille ?? '—'} permille</div>
+              <div>VCU: {snapshot?.vehicle_control_unit.state ?? '—'} · engine {snapshot?.vehicle_control_unit.engine_state ?? '—'}</div>
+              <div>Firmware target: {snapshot?.firmware.engine_target ?? '—'}</div>
+              <div>QEMU Cortex-M: {snapshot?.firmware.qemu_cortex_m ?? '—'}</div>
             </div>
             <table>
               <thead>
@@ -500,7 +509,7 @@ export default function App() {
                     <td>{taskOrder(task.name)}</td>
                     <td>{task.period_ms} ms</td>
                     <td>{task.model}</td>
-                    <td>{taskState(task.name, snapshot)}</td>
+                    <td>{taskState(task, snapshot)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -510,8 +519,8 @@ export default function App() {
 
         {view === 'scheduler' && (
           <section className="panel">
-            <h2>Cooperative task timeline</h2>
-            <p className="note">This view shows the P1 simulation task model. FreeRTOS scheduling and hard real-time measurements arrive in later milestones.</p>
+            <h2>Firmware task timeline</h2>
+            <p className="note">Engine tasks report FreeRTOS POSIX host observations. Additional ECUs report cooperative run counts. This is not a hard real-time measurement.</p>
             <div className="timeline">
               {(snapshot?.tasks ?? []).map((task) => (
                 <div key={task.name} className="timeline-row">
@@ -529,7 +538,7 @@ export default function App() {
         {view === 'can' && (
           <section className="panel">
             <h2>CAN Analyzer</h2>
-            <p className="note">Frames use educational identifier 0x100 on the in-process virtual bus.</p>
+            <p className="note">Frames use educational identifiers 0x100, 0x200, 0x300, and 0x400 on the in-process virtual bus.</p>
             <table>
               <thead>
                 <tr>
@@ -538,6 +547,7 @@ export default function App() {
                   <th>State</th>
                   <th>RPM</th>
                   <th>Temp</th>
+                  <th>Summary</th>
                   <th>Quality</th>
                   <th>Payload</th>
                 </tr>
@@ -553,6 +563,7 @@ export default function App() {
                       <td>{frame.state}</td>
                       <td>{frame.rpm}</td>
                       <td>{frame.coolant_temperature_c.toFixed(2)}</td>
+                      <td>{frame.summary}</td>
                       <td>{frame.quality}</td>
                       <td>{frame.payload_hex}</td>
                     </tr>
@@ -585,11 +596,11 @@ export default function App() {
             <div className="flow">
               <div className="flow-card">
                 <strong>Engine ECU</strong>
-                <span>cooperative tasks</span>
+                <span>FreeRTOS POSIX host</span>
               </div>
               <div className="flow-card">
                 <strong>Virtual CAN</strong>
-                <span>educational 0x100</span>
+                <span>educational 0x100–0x400</span>
               </div>
               <div className="flow-card">
                 <strong>Ingest</strong>

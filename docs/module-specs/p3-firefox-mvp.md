@@ -32,8 +32,9 @@ While a run is `running`, the runtime advances the deterministic 10 ms simulatio
 ## Honesty rules
 
 - Provenance is `simulated`.
-- FreeRTOS, J1939, SPDK, and measured latency or deadline misses are later milestones.
-- Other tractor ECUs may appear on the cutaway as labels only.
+- P3 labeled FreeRTOS as later work. P4 replaces that Engine ECU label with the verified POSIX host target.
+- J1939, SPDK, and measured latency or deadline misses remain later milestones.
+- Other tractor ECUs may appear on the cutaway as labels only in P3; P4 exposes live Transmission, Hydraulic, and VCU snapshots.
 - If the API is offline, the UI reports stale values instead of inventing live measurements.
 
 ## Acceptance

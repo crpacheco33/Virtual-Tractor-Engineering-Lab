@@ -2,8 +2,27 @@
 
 namespace vtel {
 
-Laboratory::Laboratory() : ecu_(hal_) {
+Laboratory::Laboratory()
+    : ecu_(engine_hal_),
+      transmission_(transmission_hal_),
+      hydraulic_(hydraulic_hal_),
+      vcu_(vcu_hal_) {
     reset(1);
+}
+
+void Laboratory::attach_hardware() {
+    engine_hal_.attach_bus(nullptr);
+    transmission_hal_.attach_bus(nullptr);
+    hydraulic_hal_.attach_bus(nullptr);
+    vcu_hal_.attach_bus(nullptr);
+    engine_hal_.reset_local_state();
+    transmission_hal_.reset_local_state();
+    hydraulic_hal_.reset_local_state();
+    vcu_hal_.reset_local_state();
+    engine_hal_.attach_bus(&bus_, kEngineEcuFrameId);
+    transmission_hal_.attach_bus(&bus_, kTransmissionEcuFrameId);
+    hydraulic_hal_.attach_bus(&bus_, kHydraulicEcuFrameId);
+    vcu_hal_.attach_bus(&bus_, std::nullopt);
 }
 
 void Laboratory::reset(std::uint64_t seed) {
@@ -15,11 +34,13 @@ void Laboratory::reset(std::uint64_t seed) {
     pending_load_percent_.reset();
     clock_.reset();
     plant_.reset(seed);
-    hal_.attach_bus(nullptr);
     bus_ = VirtualCanBus{};
-    hal_.reset_local_state();
-    hal_.attach_bus(&bus_);
+    attach_hardware();
     ecu_.reset();
+    transmission_.reset();
+    hydraulic_.reset();
+    vcu_.reset();
+    FreertosEngineTarget::instance().bind(&ecu_);
     analyzer_connected_ = false;
     analyzer_id_ = 0;
     pipeline_connected_ = false;
@@ -76,7 +97,7 @@ VirtualCanBus::SubscriberId Laboratory::subscribe_pipeline() {
     if (pipeline_connected_) {
         bus_.unsubscribe(pipeline_id_);
     }
-    pipeline_id_ = bus_.subscribe(kEngineEcuFrameId);
+    pipeline_id_ = bus_.subscribe(std::nullopt);
     pipeline_connected_ = true;
     return pipeline_id_;
 }
@@ -142,6 +163,27 @@ void Laboratory::latch_pending_inputs() {
     }
 }
 
+void Laboratory::sample_sensors(const PlantSnapshot& snapshot) {
+    engine_hal_.sample_temperature(snapshot.coolant_temperature_c);
+    engine_hal_.sample_rpm(snapshot.engine_rpm);
+    transmission_hal_.sample_rpm(snapshot.engine_rpm);
+    transmission_hal_.sample_speed(snapshot.vehicle_speed_kph);
+    hydraulic_hal_.sample_pressure(snapshot.hydraulic_pressure_bar);
+    hydraulic_hal_.sample_engine_running(snapshot.engine_running);
+    vcu_hal_.sample_rpm(snapshot.engine_rpm);
+    vcu_hal_.sample_engine_running(snapshot.engine_running);
+}
+
+void Laboratory::latch_actuators() {
+    plant_.apply_actuators(engine_hal_.cooling_pwm_permille(), engine_hal_.throttle_pwm_permille());
+    plant_.apply_transmission_gear(transmission_hal_.commanded_gear());
+    plant_.apply_hydraulic_valve(hydraulic_hal_.valve_pwm_permille());
+    engine_hal_.flush_tx();
+    transmission_hal_.flush_tx();
+    hydraulic_hal_.flush_tx();
+    vcu_hal_.flush_tx();
+}
+
 void Laboratory::record_trace() {
     LaboratoryTraceSample sample;
     sample.simulation_time_ns = clock_.now_ns();
@@ -150,6 +192,40 @@ void Laboratory::record_trace() {
     sample.ecu_fault = ecu_.fault();
     sample.control_steps = ecu_.control_steps();
     trace_.push_back(sample);
+}
+
+std::vector<FirmwareTaskObservation> Laboratory::firmware_tasks() const {
+    auto tasks = FreertosEngineTarget::instance().observations();
+    FirmwareTaskObservation transmission;
+    transmission.name = "Transmission Control";
+    transmission.ecu = "transmission-ecu";
+    transmission.period_ms = 20;
+    transmission.priority = 0;
+    transmission.run_count = transmission_.control_steps();
+    transmission.state = "Ready";
+    transmission.model = "cooperative-simulation";
+    tasks.push_back(transmission);
+
+    FirmwareTaskObservation hydraulic;
+    hydraulic.name = "Hydraulic Control";
+    hydraulic.ecu = "hydraulic-ecu";
+    hydraulic.period_ms = 20;
+    hydraulic.priority = 0;
+    hydraulic.run_count = hydraulic_.control_steps();
+    hydraulic.state = "Ready";
+    hydraulic.model = "cooperative-simulation";
+    tasks.push_back(hydraulic);
+
+    FirmwareTaskObservation vcu;
+    vcu.name = "VCU Coordination";
+    vcu.ecu = "vehicle-control-unit";
+    vcu.period_ms = 50;
+    vcu.priority = 0;
+    vcu.run_count = vcu_.control_steps();
+    vcu.state = "Ready";
+    vcu.model = "cooperative-simulation";
+    tasks.push_back(vcu);
+    return tasks;
 }
 
 void Laboratory::step() {
@@ -161,24 +237,34 @@ void Laboratory::step() {
     plant_.step(clock_.step_ns());
 
     const PlantSnapshot snapshot = plant_.read_snapshot();
-    hal_.sample_temperature(snapshot.coolant_temperature_c);
-    hal_.sample_rpm(snapshot.engine_rpm);
+    sample_sensors(snapshot);
 
-    if (clock_.task_due(EngineEcu::kAcquirePeriodNs)) {
-        ecu_.acquire_sensors();
+    FreertosEngineTarget::instance().bind(&ecu_);
+    FreertosEngineTarget::instance().run_due_tasks(clock_.task_due(EngineEcu::kAcquirePeriodNs),
+                                                   clock_.task_due(EngineEcu::kControlPeriodNs),
+                                                   clock_.task_due(EngineEcu::kCanPeriodNs),
+                                                   clock_.task_due(EngineEcu::kDiagnosticsPeriodNs));
+
+    if (clock_.task_due(TransmissionEcu::kControlPeriodNs)) {
+        transmission_.run_control();
     }
-    if (clock_.task_due(EngineEcu::kControlPeriodNs)) {
-        ecu_.run_control();
+    if (clock_.task_due(HydraulicEcu::kControlPeriodNs)) {
+        hydraulic_.run_control();
     }
-    if (clock_.task_due(EngineEcu::kCanPeriodNs)) {
-        ecu_.publish_can();
+    if (clock_.task_due(VehicleControlUnit::kControlPeriodNs)) {
+        vcu_.run_control();
     }
-    if (clock_.task_due(EngineEcu::kDiagnosticsPeriodNs)) {
-        ecu_.run_diagnostics();
+    if (clock_.task_due(TransmissionEcu::kCanPeriodNs)) {
+        transmission_.publish_can();
+    }
+    if (clock_.task_due(HydraulicEcu::kCanPeriodNs)) {
+        hydraulic_.publish_can();
+    }
+    if (clock_.task_due(VehicleControlUnit::kCanPeriodNs)) {
+        vcu_.publish_can();
     }
 
-    plant_.apply_actuators(hal_.cooling_pwm_permille(), hal_.throttle_pwm_permille());
-    hal_.flush_tx();
+    latch_actuators();
     clock_.advance();
     record_trace();
 }
