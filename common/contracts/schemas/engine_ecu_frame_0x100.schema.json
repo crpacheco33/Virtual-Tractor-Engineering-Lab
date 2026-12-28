@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://virtual-tractor-engineering-lab.local/contracts/engine_ecu_frame_0x100.schema.json",
+  "title": "EducationalEngineEcuFrame0x100",
+  "description": "Educational standard CAN frame. Not manufacturer-specific and not J1939-compliant.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "bus_id",
+    "frame_id",
+    "frame_format",
+    "dlc",
+    "payload_hex",
+    "decoded"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "bus_id": { "type": "string", "minLength": 1 },
+    "frame_id": { "type": "integer", "const": 256 },
+    "frame_format": { "type": "string", "const": "standard" },
+    "dlc": { "type": "integer", "const": 8 },
+    "payload_hex": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+    "source_id": { "type": "string", "minLength": 1 },
+    "decoded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state_id",
+        "state_name",
+        "fault_code",
+        "fault_name",
+        "rpm",
+        "coolant_temperature_c",
+        "sequence"
+      ],
+      "properties": {
+        "state_id": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "state_name": {
+          "type": "string",
+          "enum": ["INITIALIZING", "STANDBY", "RUNNING", "WARNING", "FAULT", "SHUTDOWN"]
+        },
+        "fault_code": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "fault_name": {
+          "type": "string",
+          "enum": ["NONE", "OVERTEMP_WARNING", "OVERTEMP_CRITICAL", "SENSOR_INVALID"]
+        },
+        "rpm": { "type": "integer", "minimum": 0, "maximum": 8000 },
+        "coolant_temperature_c": { "type": "number", "minimum": -40.0, "maximum": 150.0 },
+        "sequence": { "type": "integer", "minimum": 0, "maximum": 65535 }
+      }
+    }
+  }
+}

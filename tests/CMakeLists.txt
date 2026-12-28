@@ -1,0 +1,21 @@
+add_executable(p0_smoke smoke/p0_smoke.cpp)
+target_link_libraries(p0_smoke PRIVATE vtel_build_flags)
+target_compile_features(p0_smoke PRIVATE cxx_std_17)
+add_test(NAME p0_smoke COMMAND p0_smoke)
+
+add_executable(vtel_unit_tests
+    unit/test_main.cpp
+    unit/test_clock_and_plant.cpp
+    unit/test_hal_and_can.cpp
+    unit/test_ecu_and_isolation.cpp
+    unit/test_p2_pipeline.cpp
+)
+target_link_libraries(vtel_unit_tests PRIVATE vtel_p2)
+target_include_directories(vtel_unit_tests SYSTEM PRIVATE
+    ${CMAKE_SOURCE_DIR}/third_party/doctest
+)
+add_test(NAME vtel_unit_tests COMMAND vtel_unit_tests)
+
+add_test(NAME engine_scenario COMMAND engine_scenario)
+
+add_test(NAME p2_vertical_slice COMMAND lab_runtime --self-test --db ${CMAKE_BINARY_DIR}/p2_vertical_slice.sqlite)

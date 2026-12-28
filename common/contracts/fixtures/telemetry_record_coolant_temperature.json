@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "run_id": "run-001",
+  "source_id": "engine-ecu-01",
+  "sequence": "42",
+  "simulation_time_ns": "1000000000",
+  "signal": "engine.coolant_temperature",
+  "value": 87.0,
+  "unit": "degC",
+  "quality": "good",
+  "provenance": "simulated"
+}

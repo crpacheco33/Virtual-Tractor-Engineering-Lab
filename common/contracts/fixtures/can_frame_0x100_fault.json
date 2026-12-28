@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "bus_id": "vcan-edu-0",
+  "frame_id": 256,
+  "frame_format": "standard",
+  "dlc": 8,
+  "payload_hex": "04020807502d2b00",
+  "source_id": "engine-ecu-01",
+  "decoded": {
+    "state_id": 4,
+    "state_name": "FAULT",
+    "fault_code": 2,
+    "fault_name": "OVERTEMP_CRITICAL",
+    "rpm": 1800,
+    "coolant_temperature_c": 116.0,
+    "sequence": 43
+  }
+}

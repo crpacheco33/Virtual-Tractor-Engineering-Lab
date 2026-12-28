@@ -1,0 +1,110 @@
+# Communication contracts
+
+Schema version: 1
+
+These contracts are educational. Frame `0x100` is not manufacturer-specific and is not J1939-compliant.
+
+JSON schemas live in `schemas/`. Golden fixtures live in `fixtures/`. P0 stores the contracts only. Runtime codecs appear in P1 and must match these fixtures.
+
+## Raw CAN frame record
+
+| Field | Rule |
+| --- | --- |
+| `bus_id` | String, P1 default `vcan-edu-0` |
+| `frame_id` | Integer CAN identifier |
+| `frame_format` | `standard` for 11-bit IDs |
+| `dlc` | Payload length in bytes |
+| `payload_hex` | Lowercase hex, two digits per byte, no separators |
+| `source_id` | Optional producer identity |
+
+## Educational Engine ECU frame `0x100`
+
+- Identifier: `0x100`
+- Format: standard 11-bit
+- DLC: exactly 8
+- Byte order: little-endian for multi-byte fields
+
+| Offset | Size | Field | Encoding |
+| --- | --- | --- | --- |
+| 0 | 1 | `state_id` | Unsigned |
+| 1 | 1 | `fault_code` | Unsigned |
+| 2 | 2 | `rpm` | `uint16` little-endian |
+| 4 | 2 | `coolant_temperature` | `int16` little-endian, hundredths of a degree Celsius |
+| 6 | 2 | `sequence` | `uint16` little-endian |
+
+### State identifiers
+
+| ID | State |
+| --- | --- |
+| 0 | `INITIALIZING` |
+| 1 | `STANDBY` |
+| 2 | `RUNNING` |
+| 3 | `WARNING` |
+| 4 | `FAULT` |
+| 5 | `SHUTDOWN` |
+| 6–254 | Reserved, invalid in schema version 1 |
+| 255 | Invalid |
+
+### Fault codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | `NONE` |
+| 1 | `OVERTEMP_WARNING` |
+| 2 | `OVERTEMP_CRITICAL` |
+| 3 | `SENSOR_INVALID` |
+| 4–254 | Reserved, invalid in schema version 1 |
+| 255 | Invalid |
+
+### Numeric ranges
+
+| Field | Valid encoded range | Valid engineering range |
+| --- | --- | --- |
+| `rpm` | 0–8000 | 0–8000 rpm |
+| `coolant_temperature` | -4000–15000 | -40.00–150.00 degC |
+| `sequence` | 0–65535 | wraps after 65535 |
+
+Encoded values outside the valid range are decoded with `quality = invalid`.
+
+### Sequence rollover
+
+- After reset, the first published frame uses sequence `0`.
+- Each successful publication attempt that is accepted by the bus increments the sequence, including frames later dropped by a full subscriber queue.
+- After `65535`, the next sequence is `0`.
+- A receiver treats `0` after `65535` as wrap, not as a gap.
+- Any other unexpected jump is a gap or reorder and must be detectable.
+
+### Validation
+
+A frame is valid only if all of the following hold:
+
+1. `frame_format` is `standard`.
+2. `frame_id` is `0x100` for this contract.
+3. `dlc` is 8 and `payload_hex` contains exactly 16 hex digits.
+4. `state_id` is in `0..5`.
+5. `fault_code` is in `0..3`.
+6. Decoded rpm and temperature are inside the valid ranges.
+
+Invalid frames are rejected by the decoder. They are not published as live `good` telemetry.
+
+## Normalized telemetry record
+
+See `schemas/telemetry_record.schema.json`. `sequence` and `simulation_time_ns` are decimal strings.
+
+## P2 command and acknowledgment contracts
+
+Commands are flat JSON objects. Every command may include `request_id`.
+
+Acknowledgments contain:
+
+```json
+{
+  "request_id": "req-local",
+  "accepted": true,
+  "detail": "run-1"
+}
+```
+
+`sequence` and `simulation_time_ns` remain decimal strings on every JSON boundary.
+
+Task-trace schemas remain reserved for later real-time milestones.

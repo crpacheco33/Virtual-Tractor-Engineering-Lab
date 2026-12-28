@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://virtual-tractor-engineering-lab.local/contracts/can_frame.schema.json",
+  "title": "RawCanFrame",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "bus_id", "frame_id", "frame_format", "dlc", "payload_hex"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "bus_id": { "type": "string", "minLength": 1 },
+    "frame_id": { "type": "integer", "minimum": 0, "maximum": 2047 },
+    "frame_format": { "type": "string", "enum": ["standard"] },
+    "dlc": { "type": "integer", "minimum": 0, "maximum": 8 },
+    "payload_hex": { "type": "string", "pattern": "^[0-9a-f]*$" },
+    "source_id": { "type": "string", "minLength": 1 }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "bus_id": "vcan-edu-0",
+  "frame_id": 256,
+  "frame_format": "standard",
+  "dlc": 7,
+  "payload_hex": "02000807fc212a",
+  "source_id": "engine-ecu-01",
+  "expected_validation": "reject",
+  "reason": "DLC must be 8 for educational frame 0x100"
+}

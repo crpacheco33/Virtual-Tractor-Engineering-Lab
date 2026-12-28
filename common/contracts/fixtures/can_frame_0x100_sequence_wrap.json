@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "bus_id": "vcan-edu-0",
+  "frame_id": 256,
+  "frame_format": "standard",
+  "dlc": 8,
+  "payload_hex": "02000807fc21ffff",
+  "source_id": "engine-ecu-01",
+  "decoded": {
+    "state_id": 2,
+    "state_name": "RUNNING",
+    "fault_code": 0,
+    "fault_name": "NONE",
+    "rpm": 1800,
+    "coolant_temperature_c": 87.0,
+    "sequence": 65535
+  },
+  "next_sequence_after_publish": 0
+}

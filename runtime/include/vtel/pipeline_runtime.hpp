@@ -1,0 +1,67 @@
+#pragma once
+
+#include "vtel/control_center.hpp"
+#include "vtel/ingest_node.hpp"
+#include "vtel/laboratory.hpp"
+#include "vtel/processing_node.hpp"
+#include "vtel/sqlite_storage.hpp"
+
+#include <cstdint>
+#include <deque>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace vtel {
+
+class PipelineRuntime {
+public:
+    explicit PipelineRuntime(std::string storage_path);
+
+    bool open();
+    CommandAck start_run(const std::string& request_id, std::uint64_t seed);
+    CommandAck pause(const std::string& request_id);
+    CommandAck resume(const std::string& request_id);
+    CommandAck step_once(const std::string& request_id);
+    CommandAck step_n(const std::string& request_id, int count);
+    CommandAck stop(const std::string& request_id);
+    CommandAck reset(const std::string& request_id);
+
+    void engine_start();
+    void engine_stop();
+    void set_throttle_percent(double throttle_percent);
+    void set_load_percent(double load_percent);
+    void inject_cooling_loss();
+    void clear_cooling_loss();
+    void clear_ecu_fault();
+    void set_storage_available(bool available);
+    void disconnect_live();
+    void tick_if_running();
+    std::string snapshot_json();
+    std::string health_json();
+
+    std::vector<TelemetryRecord> query_current_run();
+    std::vector<TelemetryRecord> query_run(const std::string& run_id,
+                                           const std::string& start_time_ns,
+                                           const std::string& end_time_ns);
+
+    Laboratory& laboratory() { return laboratory_; }
+    ControlCenter& scc() { return scc_; }
+    IngestNode& ingest() { return ingest_; }
+    ProcessingNode& processing() { return processing_; }
+    SqliteStorage& storage() { return storage_; }
+
+private:
+    void drain_pipeline();
+    std::uint64_t host_monotonic_ns() const;
+
+    Laboratory laboratory_{};
+    IngestNode ingest_{};
+    ProcessingNode processing_{};
+    SqliteStorage storage_;
+    ControlCenter scc_{};
+    std::deque<CanFrame> recent_frames_;
+    mutable std::recursive_mutex mutex_;
+};
+
+}  // namespace vtel

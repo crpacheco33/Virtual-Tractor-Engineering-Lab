@@ -1,0 +1,51 @@
+# Build trees
+/build/
+/build-*/
+/cmake-build-*/
+
+# CMake user overrides and generated files
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+compile_commands.json
+install_manifest.txt
+CPackConfig.cmake
+CPackSourceConfig.cmake
+
+# Compiled objects and binaries
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.exe
+*.out
+*.app
+
+# Sanitizer and coverage leftovers
+*.gcda
+*.gcno
+*.gcov
+*.profraw
+*.profdata
+
+# Editor and OS files
+*~
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local caches
+.cache/
+.clangd/
+
+# Runtime telemetry databases
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Frontend dependencies
+web-interface/node_modules/
