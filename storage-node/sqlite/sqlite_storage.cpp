@@ -1,6 +1,7 @@
 #include "vtel/sqlite_storage.hpp"
 
 #include "sqlite3.h"
+#include "vtel/storage_path.hpp"
 
 #include <cstdint>
 
@@ -14,6 +15,9 @@ SqliteStorage::~SqliteStorage() {
 
 bool SqliteStorage::open() {
     close();
+    if (storage_path_is_forbidden(path_)) {
+        return false;
+    }
     if (sqlite3_open(path_.c_str(), &db_) != SQLITE_OK) {
         close();
         return false;

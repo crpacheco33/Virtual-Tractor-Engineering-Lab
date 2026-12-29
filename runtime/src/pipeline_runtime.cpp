@@ -4,12 +4,15 @@
 #include "vtel/isobus.hpp"
 #include "vtel/j1939.hpp"
 #include "vtel/json_util.hpp"
+#include "vtel/node_supervisor.hpp"
 #include "vtel/protocol_frames.hpp"
+#include "vtel/spdk_capability.hpp"
 #include "vtel/realtime_lab.hpp"
 #include "vtel/socketcan_adapter.hpp"
 #include "vtel/uds.hpp"
 
 #include <chrono>
+#include <mutex>
 #include <sstream>
 
 namespace vtel {
@@ -59,6 +62,31 @@ std::string hex_id(std::uint32_t frame_id, FrameFormat format) {
     return out;
 }
 
+NodeState node_state_from_text(const std::string& text) {
+    if (text == "STARTING") {
+        return NodeState::Starting;
+    }
+    if (text == "READY") {
+        return NodeState::Ready;
+    }
+    if (text == "RUNNING") {
+        return NodeState::Running;
+    }
+    if (text == "DEGRADED") {
+        return NodeState::Degraded;
+    }
+    if (text == "STOPPING") {
+        return NodeState::Stopping;
+    }
+    if (text == "STOPPED") {
+        return NodeState::Stopped;
+    }
+    if (text == "FAILED") {
+        return NodeState::Failed;
+    }
+    return NodeState::Created;
+}
+
 std::string hex_payload(const CanFrame& frame) {
     static constexpr char kHex[] = "0123456789abcdef";
     std::string out;
@@ -75,12 +103,40 @@ std::string hex_payload(const CanFrame& frame) {
 PipelineRuntime::PipelineRuntime(std::string storage_path) : storage_(std::move(storage_path)) {}
 
 PipelineRuntime::~PipelineRuntime() {
+    stop_distributed();
     realtime_controller_.shutdown();
 }
 
 bool PipelineRuntime::open() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     return storage_.open();
+}
+
+bool PipelineRuntime::start_distributed() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    stop_distributed();
+    supervisor_ = std::make_unique<NodeSupervisor>();
+    supervisor_->set_benchmark_json(run_sqlite_benchmark_json());
+    if (!supervisor_->start(storage_.path())) {
+        supervisor_.reset();
+        distributed_ = false;
+        return false;
+    }
+    storage_.close();
+    distributed_ = true;
+    return true;
+}
+
+void PipelineRuntime::stop_distributed() {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (supervisor_) {
+        supervisor_->stop();
+        supervisor_.reset();
+    }
+    if (distributed_) {
+        storage_.open();
+    }
+    distributed_ = false;
 }
 
 std::uint64_t PipelineRuntime::host_monotonic_ns() const {
@@ -94,11 +150,34 @@ void PipelineRuntime::drain_pipeline() {
         if (recent_frames_.size() > 64) {
             recent_frames_.pop_front();
         }
+        if (distributed_ && supervisor_) {
+            supervisor_->offer_frame(scc_.run_id(),
+                                     laboratory_frame_source_id(*frame),
+                                     *frame,
+                                     laboratory_.clock().now_ns(),
+                                     host_monotonic_ns());
+            continue;
+        }
         ingest_.ingest(*frame,
                        scc_.run_id(),
                        laboratory_frame_source_id(*frame),
                        laboratory_.clock().now_ns(),
                        host_monotonic_ns());
+    }
+    if (distributed_ && supervisor_) {
+        distribution_ = supervisor_->snapshot();
+        bool degraded = !distribution_.storage.available;
+        for (const auto& node : distribution_.nodes) {
+            scc_.observe_node(node.id,
+                              node_state_from_text(node.state),
+                              node.heartbeat_age_ms,
+                              node.restart_count);
+            if (node.state == "FAILED" || node.state == "DEGRADED") {
+                degraded = true;
+            }
+        }
+        scc_.set_degraded(degraded);
+        return;
     }
     while (const auto raw = ingest_.pop()) {
         const ProcessResult processed = processing_.process(*raw);
@@ -167,7 +246,11 @@ CommandAck PipelineRuntime::step_n(const std::string& request_id, int count) {
 CommandAck PipelineRuntime::stop(const std::string& request_id) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     drain_pipeline();
-    storage_.flush();
+    if (distributed_ && supervisor_) {
+        supervisor_->flush_storage();
+    } else {
+        storage_.flush();
+    }
     laboratory_.pause();
     return scc_.stop(request_id);
 }
@@ -258,7 +341,11 @@ std::string PipelineRuntime::realtime_export_json() {
 
 void PipelineRuntime::set_storage_available(bool available) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    storage_.set_available(available);
+    if (distributed_ && supervisor_) {
+        supervisor_->set_storage_available(available);
+    } else {
+        storage_.set_available(available);
+    }
     scc_.set_degraded(!available);
 }
 
@@ -277,7 +364,14 @@ void PipelineRuntime::tick_if_running() {
 }
 
 std::vector<TelemetryRecord> PipelineRuntime::query_current_run() {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (distributed_ && supervisor_) {
+        NodeSupervisor* supervisor = supervisor_.get();
+        const std::string run_id = scc_.run_id();
+        lock.unlock();
+        supervisor->flush_storage();
+        return supervisor->query_run(run_id, "0", "18446744073709551615");
+    }
     storage_.flush();
     return storage_.query_range(scc_.run_id(), "0", "18446744073709551615");
 }
@@ -285,18 +379,29 @@ std::vector<TelemetryRecord> PipelineRuntime::query_current_run() {
 std::vector<TelemetryRecord> PipelineRuntime::query_run(const std::string& run_id,
                                                        const std::string& start_time_ns,
                                                        const std::string& end_time_ns) {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    std::unique_lock<std::recursive_mutex> lock(mutex_);
+    if (distributed_ && supervisor_) {
+        NodeSupervisor* supervisor = supervisor_.get();
+        lock.unlock();
+        supervisor->flush_storage();
+        return supervisor->query_run(run_id, start_time_ns, end_time_ns);
+    }
     storage_.flush();
     return storage_.query_range(run_id, start_time_ns, end_time_ns);
 }
 
 std::string PipelineRuntime::health_json() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
-    const auto health = storage_.health();
+    StorageHealth health = storage_.health();
+    if (distributed_ && supervisor_) {
+        distribution_ = supervisor_->snapshot();
+        health = distribution_.storage;
+    }
     std::ostringstream out;
     out << "{\"run_state\":\"" << to_string(scc_.run_state()) << "\","
         << "\"node_state\":\"" << to_string(scc_.node_state()) << "\","
-        << "\"storage_available\":" << (health.available ? "true" : "false") << "}";
+        << "\"storage_available\":" << (health.available ? "true" : "false") << ","
+        << "\"pipeline_mode\":\"" << (distributed_ ? "supervised-processes" : "in-process") << "\"}";
     return out.str();
 }
 
@@ -304,7 +409,23 @@ std::string PipelineRuntime::snapshot_json() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     const auto plant = laboratory_.plant().read_snapshot();
     const auto& ecu = laboratory_.ecu();
-    const auto health = storage_.health();
+    StorageHealth health = storage_.health();
+    std::uint64_t ingest_accepted = ingest_.accepted();
+    std::uint64_t ingest_rejected = ingest_.rejected();
+    std::uint64_t ingest_dropped = ingest_.dropped();
+    std::size_t ingest_depth = ingest_.queue_depth();
+    DistributionSnapshot distribution;
+    distribution.capability = probe_spdk_capability();
+    distribution.mode = "in-process";
+    if (distributed_ && supervisor_) {
+        distribution = supervisor_->snapshot();
+        health = distribution.storage;
+        ingest_accepted = distribution.ingest_accepted;
+        ingest_rejected = distribution.ingest_rejected;
+        ingest_dropped = distribution.ingest_dropped;
+        ingest_depth = static_cast<std::size_t>(distribution.ingest_queue_depth);
+        distribution_ = distribution;
+    }
     std::ostringstream out;
     out << '{'
         << "\"schema_version\":1,"
@@ -416,11 +537,12 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"dropped\":" << health.dropped
         << "},"
         << "\"ingest\":{"
-        << "\"accepted\":" << ingest_.accepted() << ','
-        << "\"rejected\":" << ingest_.rejected() << ','
-        << "\"dropped\":" << ingest_.dropped() << ','
-        << "\"queue_depth\":" << ingest_.queue_depth()
+        << "\"accepted\":" << ingest_accepted << ','
+        << "\"rejected\":" << ingest_rejected << ','
+        << "\"dropped\":" << ingest_dropped << ','
+        << "\"queue_depth\":" << ingest_depth
         << "},"
+        << "\"distribution\":" << distribution_snapshot_json(distribution) << ','
         << "\"frames\":[";
     for (std::size_t i = 0; i < recent_frames_.size(); ++i) {
         const CanFrame& frame = recent_frames_[i];

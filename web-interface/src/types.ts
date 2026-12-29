@@ -109,6 +109,45 @@ export interface LabSnapshot {
     dropped: number
     queue_depth: number
   }
+  distribution?: {
+    active: boolean
+    mode: string
+    supervisor_drops: number
+    nodes: {
+      id: string
+      state: string
+      heartbeat_age_ms: number
+      restart_count: number
+      config_revision: number
+      accepted: number
+      dropped: number
+      queued: number
+      pid: number
+    }[]
+    capability: {
+      sqlite_backend: string
+      spdk_available: boolean
+      spdk_status: string
+      spdk_reason: string
+      qemu_available: boolean
+      qemu_status: string
+      qemu_reason: string
+      hugepages_available: boolean
+      hugepage_reason: string
+      system_nvme_present: boolean
+      nvme_policy: string
+    }
+    benchmark: {
+      backend?: string
+      ran?: boolean
+      records_written?: number
+      records_queried?: number
+      elapsed_ns?: number
+      durability?: string
+      spdk_compared?: boolean
+      notes?: string
+    }
+  }
   frames: FrameSnapshot[]
   realtime: {
     status: {

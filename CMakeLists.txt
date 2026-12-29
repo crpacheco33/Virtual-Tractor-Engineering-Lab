@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(virtual_tractor_engineering_lab
-    VERSION 0.6.0
-    DESCRIPTION "Virtual Tractor Engineering Lab P6 real-time systems"
+    VERSION 0.7.0
+    DESCRIPTION "Virtual Tractor Engineering Lab P7 storage and distribution"
     LANGUAGES C CXX
 )
 
@@ -125,13 +125,18 @@ target_compile_features(vtel_p1 PUBLIC cxx_std_17)
 
 add_library(vtel_p2
     common/src/json_util.cpp
+    common/src/ndjson_transport.cpp
+    common/src/storage_path.cpp
     ingest-node/src/ingest_node.cpp
     processing-node/src/processing_node.cpp
     storage-node/sqlite/sqlite_storage.cpp
+    storage-node/src/spdk_capability.cpp
     control-center/src/control_center.cpp
     api-gateway/src/api_service.cpp
     api-gateway/src/http_server.cpp
     runtime/src/pipeline_runtime.cpp
+    runtime/src/node_process.cpp
+    runtime/src/node_supervisor.cpp
     realtime-lab/src/rt_capability.cpp
     realtime-lab/src/scheduler_model.cpp
     realtime-lab/src/inversion_model.cpp
@@ -162,6 +167,18 @@ target_link_libraries(p5_protocol_report PRIVATE vtel_p1)
 
 add_executable(p6_realtime_report runtime/src/p6_realtime_report.cpp)
 target_link_libraries(p6_realtime_report PRIVATE vtel_p2)
+
+add_executable(p7_storage_report runtime/src/p7_storage_report.cpp)
+target_link_libraries(p7_storage_report PRIVATE vtel_p2)
+
+add_executable(vtel_ingest_node ingest-node/src/ingest_main.cpp)
+target_link_libraries(vtel_ingest_node PRIVATE vtel_p2)
+
+add_executable(vtel_processing_node processing-node/src/processing_main.cpp)
+target_link_libraries(vtel_processing_node PRIVATE vtel_p2)
+
+add_executable(vtel_storage_node storage-node/src/storage_main.cpp)
+target_link_libraries(vtel_storage_node PRIVATE vtel_p2)
 
 add_executable(p6_freertos_experiment
     runtime/src/p6_freertos_experiment.cpp

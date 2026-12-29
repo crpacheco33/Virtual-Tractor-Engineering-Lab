@@ -57,6 +57,26 @@ CommandAck ControlCenter::reset(const std::string& request_id) {
     return accept(request_id, "reset");
 }
 
+void ControlCenter::observe_node(const std::string& id,
+                                 NodeState state,
+                                 std::uint64_t heartbeat_age_ms,
+                                 std::uint32_t restart_count) {
+    for (auto& node : nodes_) {
+        if (node.id == id) {
+            node.state = state;
+            node.last_heartbeat_age_ms = heartbeat_age_ms;
+            node.restart_count = restart_count;
+            return;
+        }
+    }
+    NodeInventory created;
+    created.id = id;
+    created.state = state;
+    created.last_heartbeat_age_ms = heartbeat_age_ms;
+    created.restart_count = restart_count;
+    nodes_.push_back(created);
+}
+
 void ControlCenter::set_degraded(bool degraded) {
     if (degraded) {
         node_state_ = NodeState::Degraded;

@@ -842,7 +842,7 @@ export default function App() {
         {view === 'storage' && (
           <section className="panel">
             <h2>Storage Inspector</h2>
-            <p className="note">The P2/P3 backend is SQLite. Query results come from the recorded run.</p>
+            <p className="note">SQLite is the active backend. SPDK and QEMU NVMe stay skipped unless this host can run them on an isolated device. Query results come from the recorded run.</p>
             <div className="kv">
               <div>Backend: {snapshot?.storage.backend ?? '—'}</div>
               <div>Available: {snapshot?.storage.available ? 'yes' : 'no'}</div>
@@ -850,6 +850,12 @@ export default function App() {
               <div>Dropped: {snapshot?.storage.dropped ?? 0}</div>
               <div>Historic records: {records.length}</div>
               <div>Run: {snapshot?.run_id || 'none'}</div>
+              <div>Pipeline: {snapshot?.distribution?.mode ?? 'in-process'}</div>
+              <div>SPDK: {snapshot?.distribution?.capability.spdk_status ?? 'skipped'} — {snapshot?.distribution?.capability.spdk_reason ?? 'probe not reported'}</div>
+              <div>QEMU NVMe: {snapshot?.distribution?.capability.qemu_status ?? 'skipped'} — {snapshot?.distribution?.capability.qemu_reason ?? 'probe not reported'}</div>
+              <div>NVMe policy: {snapshot?.distribution?.capability.nvme_policy ?? 'system disks are refused'}</div>
+              <div>SQLite benchmark records: {snapshot?.distribution?.benchmark.records_queried ?? 'not reported'}</div>
+              <div>SQLite benchmark duration ns: {snapshot?.distribution?.benchmark.elapsed_ns ?? 'not reported'}</div>
             </div>
             <h3>Historic coolant temperature</h3>
             <Sparkline values={historicTemp} color="#4cc9f0" />
@@ -870,22 +876,27 @@ export default function App() {
               </div>
               <div className="flow-card">
                 <strong>Ingest</strong>
-                <span>accepted {snapshot?.ingest.accepted ?? 0}</span>
+                <span>{snapshot?.distribution?.nodes.find((node) => node.id === 'ingest')?.state ?? 'in-process'} · accepted {snapshot?.ingest.accepted ?? 0}</span>
               </div>
               <div className="flow-card">
                 <strong>Processing</strong>
-                <span>decoded signals</span>
+                <span>{snapshot?.distribution?.nodes.find((node) => node.id === 'processing')?.state ?? 'decoded signals'}</span>
               </div>
               <div className="flow-card">
                 <strong>SQLite</strong>
-                <span>{snapshot?.storage.available ? 'online' : 'degraded'}</span>
+                <span>{snapshot?.distribution?.nodes.find((node) => node.id === 'storage')?.state ?? (snapshot?.storage.available ? 'online' : 'degraded')}</span>
               </div>
             </div>
             <div className="kv">
               <div>SCC run: {snapshot?.run_id || 'none'}</div>
               <div>Run state: {statusLabel}</div>
               <div>Node state: {snapshot?.node_state ?? '—'}</div>
+              <div>Pipeline mode: {snapshot?.distribution?.mode ?? 'in-process'}</div>
               <div>Ingest dropped: {snapshot?.ingest.dropped ?? 0}</div>
+              <div>Supervisor drops: {snapshot?.distribution?.supervisor_drops ?? 0}</div>
+              {(snapshot?.distribution?.nodes ?? []).map((node) => (
+                <div key={node.id}>{node.id}: {node.state}, heartbeat {node.heartbeat_age_ms} ms, restarts {node.restart_count}</div>
+              ))}
               <div>Provenance: {snapshot?.provenance ?? 'unknown'}</div>
             </div>
           </section>

@@ -12,6 +12,7 @@ add_executable(vtel_unit_tests
     unit/test_p4_embedded.cpp
     unit/test_p5_protocols.cpp
     unit/test_p6_realtime.cpp
+    unit/test_p7_distribution.cpp
 )
 target_link_libraries(vtel_unit_tests PRIVATE vtel_p2)
 target_include_directories(vtel_unit_tests SYSTEM PRIVATE
@@ -35,3 +36,10 @@ set_tests_properties(p6_sched_fifo PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME p6_preempt_rt COMMAND p6_realtime_report --preempt-rt)
 set_tests_properties(p6_preempt_rt PROPERTIES SKIP_RETURN_CODE 77)
 add_test(NAME p6_freertos_experiment COMMAND p6_freertos_experiment)
+
+add_test(NAME p7_sqlite_benchmark COMMAND p7_storage_report --benchmark)
+add_test(NAME p7_nvme_guard COMMAND p7_storage_report --nvme-guard)
+add_test(NAME p7_spdk COMMAND p7_storage_report --spdk)
+set_tests_properties(p7_spdk PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME p7_qemu_nvme COMMAND p7_storage_report --qemu)
+set_tests_properties(p7_qemu_nvme PROPERTIES SKIP_RETURN_CODE 77)

@@ -138,6 +138,10 @@ Golden fixtures live in `fixtures/j1939_engine_status_running.json`, `fixtures/u
 
 See `schemas/telemetry_record.schema.json`. `sequence` and `simulation_time_ns` are decimal strings.
 
+## P7 NDJSON process messages
+
+Supervised ingest, processing, and storage children exchange schema version 1 NDJSON on `127.0.0.1`. Each line is a flat JSON object with a `type` field. Supported types are `hello`, `heartbeat`, `frame`, `raw_record`, `telemetry`, `query`, `query_begin`, `query_end`, `health`, `flush`, `flush_done`, and `shutdown`. `sequence` and `simulation_time_ns` remain decimal strings.
+
 ## P2 command and acknowledgment contracts
 
 Commands are flat JSON objects. Every command may include `request_id`.

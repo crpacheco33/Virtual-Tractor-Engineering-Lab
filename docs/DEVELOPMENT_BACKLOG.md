@@ -1,6 +1,6 @@
 # Development backlog
 
-P0–P5 are complete. P6 is implemented and awaiting review. Later milestones stay listed so dependencies remain visible.
+P0–P7 are complete on this host. Later milestones stay listed so dependencies remain visible.
 
 ## P0 — Planning and repository foundation
 
@@ -81,11 +81,19 @@ P0–P5 are complete. P6 is implemented and awaiting review. Later milestones st
 | P6-03 | Async native worker, verified affinity, and documented metrics | P6-01 | Host monotonic latency/jitter; WCET not claimed |
 | P6-04 | Snapshot, UI, Engine traces, and FreeRTOS experiment process | P6-03 | Task Timeline shows backend model, skips, histograms, and traces |
 
+## P7 — Storage and distribution
+
+| ID | Task | Depends on | Tests |
+| --- | --- | --- | --- |
+| P7-01 | Bounded localhost NDJSON transport | P2 contracts | Round-trip lines; queue drops stay bounded |
+| P7-02 | Supervised ingest, processing, and storage children | P7-01 | `--serve` starts children; `--self-test` stays in-process |
+| P7-03 | SCC heartbeats, restart, and crash isolation | P7-02 | Tractor continues if storage is killed; missed heartbeats degrade |
+| P7-04 | SQLite benchmark, NVMe refusal, SPDK/QEMU skip | P7-03 | Temporary-file SQLite numbers; `/dev/nvme0n1` rejected; skip code 77 |
+
 ## Later milestones
 
 | Milestone | Depends on | Notes |
 | --- | --- | --- |
-| P7 storage and distribution | P2 | SPDK uses an isolated disposable device only |
 | P8 observability and CI | P3 | Prometheus, Grafana, OpenTelemetry, CI |
 
 ## Outstanding verification

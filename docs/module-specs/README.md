@@ -17,5 +17,6 @@ These documents describe responsibilities, public interfaces, architectural boun
 | [p4-embedded-expansion.md](p4-embedded-expansion.md) | Additional ECUs, FreeRTOS host target, and QEMU skip |
 | [p5-automotive-protocols.md](p5-automotive-protocols.md) | Educational J1939, UDS, ISOBUS, and SocketCAN adapter |
 | [p6-realtime-systems.md](p6-realtime-systems.md) | Configurable scheduler model, inversion simulation, native measurements, and clock domains |
+| [p7-storage-distribution.md](p7-storage-distribution.md) | Supervised ingest, processing, and storage processes, heartbeats, and storage experiments |
 
-P1 implements M01–M04. P2 implements M05–M08 and a localhost REST subset of M11. P3 implements the Firefox laboratory UI. P4 adds additional ECUs and the verified FreeRTOS POSIX host target. P5 adds the educational protocol subset and optional SocketCAN adapter. P6 adds the real-time execution lab.
+P1 implements M01–M04. P2 implements M05–M08 and a localhost REST subset of M11. P3 implements the Firefox laboratory UI. P4 adds additional ECUs and the verified FreeRTOS POSIX host target. P5 adds the educational protocol subset and optional SocketCAN adapter. P6 adds the real-time execution lab. P7 splits the telemetry pipeline into supervised localhost processes and keeps SQLite as the default backend.

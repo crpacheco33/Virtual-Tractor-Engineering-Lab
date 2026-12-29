@@ -7,8 +7,11 @@
 #include "vtel/realtime_lab.hpp"
 #include "vtel/sqlite_storage.hpp"
 
+#include "vtel/node_supervisor.hpp"
+
 #include <cstdint>
 #include <deque>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -24,6 +27,9 @@ public:
     PipelineRuntime& operator=(const PipelineRuntime&) = delete;
 
     bool open();
+    bool start_distributed();
+    void stop_distributed();
+    bool distributed() const { return distributed_; }
     CommandAck start_run(const std::string& request_id, std::uint64_t seed);
     CommandAck pause(const std::string& request_id);
     CommandAck resume(const std::string& request_id);
@@ -61,6 +67,7 @@ public:
     IngestNode& ingest() { return ingest_; }
     ProcessingNode& processing() { return processing_; }
     SqliteStorage& storage() { return storage_; }
+    NodeSupervisor* supervisor() { return supervisor_.get(); }
 
 private:
     void drain_pipeline();
@@ -73,6 +80,9 @@ private:
     ControlCenter scc_{};
     std::deque<CanFrame> recent_frames_;
     ExperimentController realtime_controller_{};
+    std::unique_ptr<NodeSupervisor> supervisor_;
+    bool distributed_ = false;
+    DistributionSnapshot distribution_{};
     mutable std::recursive_mutex mutex_;
 };
 

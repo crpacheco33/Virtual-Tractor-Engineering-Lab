@@ -1,7 +1,7 @@
 # Virtual Tractor Engineering Lab
 ## General Architecture and Implementation Plan
 
-**Status:** P6 real-time systems upgraded with configurable scheduling experiments  
+**Status:** P7 storage and distribution with supervised localhost pipeline processes  
 **P0 refinements:** See Section 11 and `docs/adr/`
 **Target environment:** Ubuntu Linux (x86-64), Mozilla Firefox, local development  
 **Primary languages:** C++17, C for firmware, TypeScript/React for the web interface  

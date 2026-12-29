@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace vtel {
 
@@ -29,6 +30,14 @@ struct CommandAck {
     std::string detail;
 };
 
+struct NodeInventory {
+    std::string id;
+    NodeState state = NodeState::Created;
+    std::uint64_t last_heartbeat_age_ms = 0;
+    std::uint32_t restart_count = 0;
+    std::uint32_t config_revision = 1;
+};
+
 class ControlCenter {
 public:
     CommandAck start_run(const std::string& request_id, std::uint64_t seed);
@@ -42,6 +51,11 @@ public:
     RunState run_state() const { return run_state_; }
     NodeState node_state() const { return node_state_; }
     void set_degraded(bool degraded);
+    void observe_node(const std::string& id,
+                      NodeState state,
+                      std::uint64_t heartbeat_age_ms,
+                      std::uint32_t restart_count);
+    const std::vector<NodeInventory>& nodes() const { return nodes_; }
     std::uint64_t next_run_number() const { return next_run_number_; }
 
 private:
@@ -53,6 +67,7 @@ private:
     std::uint64_t next_run_number_ = 1;
     RunState run_state_ = RunState::Idle;
     NodeState node_state_ = NodeState::Ready;
+    std::vector<NodeInventory> nodes_;
 };
 
 const char* to_string(RunState state);

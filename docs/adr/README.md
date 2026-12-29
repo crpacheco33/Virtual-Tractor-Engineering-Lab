@@ -23,3 +23,4 @@ ADRs record accepted P0 decisions. Later milestones may add ADRs; they should no
 | [0017](0017-p5-automotive-protocols.md) | P5 educational automotive protocol subset | Accepted |
 | [0018](0018-p6-realtime-lab.md) | P6 real-time execution lab | Accepted |
 | [0019](0019-p6-realtime-lab-upgrade.md) | P6 real-time execution lab upgrade | Accepted |
+| [0020](0020-p7-storage-and-distribution.md) | P7 storage and distribution | Accepted |

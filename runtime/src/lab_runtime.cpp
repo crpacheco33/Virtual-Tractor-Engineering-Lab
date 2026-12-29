@@ -94,6 +94,11 @@ int main(int argc, char** argv) {
         return run_self_test(db_path);
     }
 
+    if (!runtime.start_distributed()) {
+        std::cerr << "failed to start ingest, processing, and storage children\n";
+        return 1;
+    }
+
     std::atomic<bool> ticking{true};
     std::thread stepper([&]() {
         while (ticking.load()) {
