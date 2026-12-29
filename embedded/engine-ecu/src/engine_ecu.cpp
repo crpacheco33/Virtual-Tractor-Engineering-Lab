@@ -1,5 +1,8 @@
 #include "vtel/engine_ecu.hpp"
 
+#include "vtel/can_publish.hpp"
+#include "vtel/j1939.hpp"
+
 #include <algorithm>
 #include <cmath>
 
@@ -41,6 +44,8 @@ void EngineEcu::reset() {
     publish_attempts_ = 0;
     diagnostic_cycles_ = 0;
     commands_.clear();
+    uds_session_ = UdsSession{};
+    last_diagnostic_summary_.clear();
 }
 
 void EngineEcu::queue_command(EcuCommand command) {
@@ -224,18 +229,41 @@ void EngineEcu::publish_can() {
 
     const CanFrame frame = encode_engine_ecu_frame(signals);
     ++publish_attempts_;
-    VtelCanFrameC c_frame{};
-    c_frame.id = frame.id;
-    c_frame.dlc = frame.dlc;
-    for (std::uint8_t i = 0; i < 8; ++i) {
-        c_frame.data[i] = frame.data[i];
-    }
-    vtel_hal_can_send(as_c_context(&hal_), &c_frame);
+    publish_hal_frame(hal_, frame);
+    publish_hal_frame(hal_, encode_j1939_engine_status(signals));
     sequence_ = next_sequence(sequence_);
 }
 
 void EngineEcu::run_diagnostics() {
     ++diagnostic_cycles_;
+}
+
+void EngineEcu::poll_diagnostic_requests() {
+    for (;;) {
+        CanFrame frame;
+        if (hal_.can_receive(&frame) != VTEL_HAL_OK) {
+            break;
+        }
+        UdsEngineView view;
+        view.state = state_;
+        view.fault = fault_latched_ ? latched_fault_ : fault_;
+        view.fault_latched = fault_latched_;
+        view.rpm = rpm_to_u16(last_rpm_.value_or(0.0));
+        view.temperature_centi_deg_c = temperature_to_centi(last_temperature_c_.value_or(20.0));
+        view.temperature_c = last_temperature_c_.value_or(20.0);
+        view.sample_valid = sample_valid_;
+        const UdsHandleResult handled = handle_engine_uds_request(frame, view, uds_session_);
+        if (!handled.handled) {
+            continue;
+        }
+        last_diagnostic_summary_ = handled.summary;
+        if (handled.clear_requested) {
+            apply_command(EcuCommand::ClearFault);
+        }
+        if (handled.response.has_value()) {
+            publish_hal_frame(hal_, handled.response.value());
+        }
+    }
 }
 
 }  // namespace vtel

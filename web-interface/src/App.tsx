@@ -256,7 +256,7 @@ export default function App() {
         <div className="stack">
           <span>Embedded</span>
           <span>FreeRTOS POSIX host</span>
-          <span>Educational CAN</span>
+          <span>Educational CAN / J1939 subset</span>
           <span>Telemetry</span>
           <span>SQLite storage</span>
         </div>
@@ -298,7 +298,7 @@ export default function App() {
                 <div>RPM: {stale ? '—' : snapshot ? `${snapshot.plant.engine_rpm.toFixed(0)} RPM` : '—'}</div>
                 <div>Hydraulic: {stale ? '—' : `${hydraulic.toFixed(1)} bar`}</div>
                 <div>Gear: {stale ? '—' : snapshot?.plant.gear ?? '—'}</div>
-                <div>CAN bus: educational 0x100 / 0x200 / 0x300 / 0x400</div>
+                <div>CAN bus: educational 0x100–0x400 plus J1939, UDS, and ISOBUS learning frames</div>
                 <div>Data logging: {snapshot?.storage.available ? 'Active' : 'Unavailable'}</div>
                 <div>Provenance: {snapshot?.provenance ?? 'unknown'}</div>
               </div>
@@ -434,7 +434,7 @@ export default function App() {
                 <div className="flow-arrow">→</div>
                 <div className="flow-card">
                   <strong>Virtual CAN</strong>
-                  <span>Educational frames 0x100–0x400</span>
+                  <span>Educational, J1939, UDS, ISOBUS</span>
                 </div>
                 <div className="flow-arrow">→</div>
                 <div className="flow-card">
@@ -538,7 +538,19 @@ export default function App() {
         {view === 'can' && (
           <section className="panel">
             <h2>CAN Analyzer</h2>
-            <p className="note">Frames use educational identifiers 0x100, 0x200, 0x300, and 0x400 on the in-process virtual bus.</p>
+            <p className="note">
+              Frames come from the in-process virtual bus. Educational IDs 0x100–0x400 remain active. P5 adds an
+              educational J1939 subset, single-frame UDS diagnostics, and an ISOBUS learning scenario. SocketCAN is{' '}
+              {snapshot?.protocols.socketcan.available
+                ? `available on ${snapshot.protocols.socketcan.interface}`
+                : `skipped: ${snapshot?.protocols.socketcan.reason ?? 'capability unknown'}`}
+              .
+            </p>
+            <div className="kv">
+              <div>Diagnostic session: {snapshot?.diagnostics.session ?? '—'}</div>
+              <div>Last diagnostic: {snapshot?.diagnostics.summary || 'none'}</div>
+              <div>ISOBUS claimed: {snapshot?.diagnostics.isobus_claimed ? 'yes' : 'no'}</div>
+            </div>
             <table>
               <thead>
                 <tr>
@@ -557,7 +569,7 @@ export default function App() {
                   .slice()
                   .reverse()
                   .map((frame) => (
-                    <tr key={`${frame.sequence}-${frame.payload_hex}`}>
+                    <tr key={`${frame.id}-${frame.sequence}-${frame.payload_hex}`}>
                       <td>{frame.id}</td>
                       <td>{frame.sequence}</td>
                       <td>{frame.state}</td>
@@ -600,7 +612,7 @@ export default function App() {
               </div>
               <div className="flow-card">
                 <strong>Virtual CAN</strong>
-                <span>educational 0x100–0x400</span>
+                <span>educational + J1939/UDS/ISOBUS</span>
               </div>
               <div className="flow-card">
                 <strong>Ingest</strong>
@@ -633,6 +645,9 @@ export default function App() {
               <button onClick={() => void command('/faults/cooling-loss')}>Inject cooling loss</button>
               <button onClick={() => void command('/faults/cooling-restore')}>Restore cooling</button>
               <button onClick={() => void command('/ecu/clear-fault')}>Clear ECU fault</button>
+              <button onClick={() => void command('/diagnostics/read-dtc')}>Read UDS DTCs</button>
+              <button onClick={() => void command('/diagnostics/read-rpm')}>Read UDS RPM</button>
+              <button onClick={() => void command('/diagnostics/clear')}>Clear UDS DTCs</button>
               <button onClick={() => void command('/runs/reset', { request_id: 'ui-reset' })}>Reset run</button>
             </div>
             <div className="kv">
@@ -641,6 +656,7 @@ export default function App() {
               <div>Fault: {snapshot?.engine_ecu.fault ?? '—'}</div>
               <div>Latched: {snapshot?.engine_ecu.fault_latched ? 'yes' : 'no'}</div>
               <div>Temperature: {snapshot ? `${snapshot.plant.coolant_temperature_c.toFixed(2)} degC` : '—'}</div>
+              <div>UDS result: {snapshot?.diagnostics.summary || 'none'}</div>
             </div>
           </section>
         )}

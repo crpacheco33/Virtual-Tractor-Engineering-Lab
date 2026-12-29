@@ -1,6 +1,6 @@
 # Development backlog
 
-P0–P3 are complete. P4 is implemented and awaiting review. Later milestones stay listed so dependencies remain visible.
+P0–P4 are complete. P5 is implemented and awaiting review. Later milestones stay listed so dependencies remain visible.
 
 ## P0 — Planning and repository foundation
 
@@ -63,11 +63,19 @@ P0–P3 are complete. P4 is implemented and awaiting review. Later milestones st
 | P4-03 | FreeRTOS Engine ECU host target | P4-01 | Task run counts; cooling-loss FAULT still latches |
 | P4-04 | Snapshot, ingest, and UI observation | P4-03 | `/snapshot` reports FreeRTOS tasks and additional frames |
 
+## P5 — Automotive protocols
+
+| ID | Task | Depends on | Tests |
+| --- | --- | --- | --- |
+| P5-01 | Probe SocketCAN/`vcan` without requiring privileges | P2 contracts | Missing `vcan0` is skipped; `can0` is rejected |
+| P5-02 | Educational J1939 subset codecs and fixtures | P5-01 | Golden PGN decode; truncated DLC rejected |
+| P5-03 | UDS diagnostic and ISOBUS learning scenarios | P5-02 | FAULT DTC readable; hot clear rejected; address claim decoded |
+| P5-04 | Pipeline, snapshot, and UI observation | P5-03 | Stored J1939/ISOBUS signals; UI shows backend protocol status |
+
 ## Later milestones
 
 | Milestone | Depends on | Notes |
 | --- | --- | --- |
-| P5 SocketCAN and J1939 subset | P2 contracts | `0x100` remains educational |
 | P6 real-time experiments | Unprivileged suite | Missing RT features are skipped |
 | P7 storage and distribution | P2 | SPDK uses an isolated disposable device only |
 | P8 observability and CI | P3 | Prometheus, Grafana, OpenTelemetry, CI |

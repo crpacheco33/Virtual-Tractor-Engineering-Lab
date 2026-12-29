@@ -1,7 +1,12 @@
 #include "vtel/pipeline_runtime.hpp"
 
 #include "vtel/can_frame.hpp"
+#include "vtel/isobus.hpp"
+#include "vtel/j1939.hpp"
 #include "vtel/json_util.hpp"
+#include "vtel/protocol_frames.hpp"
+#include "vtel/socketcan_adapter.hpp"
+#include "vtel/uds.hpp"
 
 #include <chrono>
 #include <sstream>
@@ -41,25 +46,15 @@ const char* fault_name(EngineFaultCode fault) {
     return "UNKNOWN";
 }
 
-const char* source_id_for(std::uint32_t frame_id) {
-    if (frame_id == kTransmissionEcuFrameId) {
-        return "transmission-ecu-01";
-    }
-    if (frame_id == kHydraulicEcuFrameId) {
-        return "hydraulic-ecu-01";
-    }
-    if (frame_id == kVehicleControlFrameId) {
-        return "vehicle-control-unit-01";
-    }
-    return "engine-ecu-01";
-}
-
-std::string hex_id(std::uint32_t frame_id) {
+std::string hex_id(std::uint32_t frame_id, FrameFormat format) {
     static constexpr char kHex[] = "0123456789abcdef";
-    std::string out = "0x000";
-    out[2] = kHex[(frame_id >> 8u) & 0x0Fu];
-    out[3] = kHex[(frame_id >> 4u) & 0x0Fu];
-    out[4] = kHex[frame_id & 0x0Fu];
+    const int digits = format == FrameFormat::Extended ? 8 : 3;
+    std::string out = "0x";
+    out.append(static_cast<std::size_t>(digits), '0');
+    for (int i = 0; i < digits; ++i) {
+        const auto shift = static_cast<unsigned>((digits - 1 - i) * 4);
+        out[static_cast<std::size_t>(i) + 2] = kHex[(frame_id >> shift) & 0x0Fu];
+    }
     return out;
 }
 
@@ -96,7 +91,7 @@ void PipelineRuntime::drain_pipeline() {
         }
         ingest_.ingest(*frame,
                        scc_.run_id(),
-                       source_id_for(frame->id),
+                       laboratory_frame_source_id(*frame),
                        laboratory_.clock().now_ns(),
                        host_monotonic_ns());
     }
@@ -216,6 +211,30 @@ void PipelineRuntime::clear_ecu_fault() {
     laboratory_.clear_ecu_fault();
 }
 
+CommandAck PipelineRuntime::diagnostic_read_dtc(const std::string& request_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!laboratory_.inject_diagnostic_request(make_uds_read_dtc_request())) {
+        return CommandAck{request_id, false, "diagnostic request rejected"};
+    }
+    return CommandAck{request_id, true, "read dtc requested"};
+}
+
+CommandAck PipelineRuntime::diagnostic_read_rpm(const std::string& request_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!laboratory_.inject_diagnostic_request(make_uds_read_did_request(kUdsDidEngineRpm))) {
+        return CommandAck{request_id, false, "diagnostic request rejected"};
+    }
+    return CommandAck{request_id, true, "read rpm requested"};
+}
+
+CommandAck PipelineRuntime::diagnostic_clear(const std::string& request_id) {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    if (!laboratory_.inject_diagnostic_request(make_uds_clear_dtc_request())) {
+        return CommandAck{request_id, false, "diagnostic request rejected"};
+    }
+    return CommandAck{request_id, true, "clear dtc requested"};
+}
+
 void PipelineRuntime::set_storage_available(bool available) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     storage_.set_available(available);
@@ -321,8 +340,24 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"engine_target\":\"" << FreertosEngineTarget::instance().target_name() << "\","
         << "\"qemu_cortex_m\":\"skipped\","
         << "\"qemu_reason\":\"qemu-system-arm and arm-none-eabi-gcc are not available on this host\""
-        << "},"
-        << "\"tasks\":[";
+        << "},";
+    const SocketCanCapability socketcan = probe_socketcan("vcan0");
+    out << "\"protocols\":{"
+        << "\"educational_can\":\"active\","
+        << "\"j1939_subset\":\"educational\","
+        << "\"uds\":\"educational-single-frame\","
+        << "\"isobus\":\"learning-scenario\","
+        << "\"socketcan\":{"
+        << "\"available\":" << (socketcan.available ? "true" : "false") << ','
+        << "\"interface\":\"" << json_escape(socketcan.interface_name) << "\","
+        << "\"reason\":\"" << json_escape(socketcan.reason) << "\""
+        << "}},"
+        << "\"diagnostics\":{"
+        << "\"session\":" << static_cast<unsigned>(laboratory_.ecu().diagnostic_session()) << ','
+        << "\"summary\":\"" << json_escape(laboratory_.ecu().last_diagnostic_summary()) << "\","
+        << "\"isobus_claimed\":" << (laboratory_.isobus().claimed() ? "true" : "false")
+        << "},";
+    out << "\"tasks\":[";
     const auto tasks = laboratory_.firmware_tasks();
     for (std::size_t i = 0; i < tasks.size(); ++i) {
         if (i != 0) {
@@ -356,7 +391,8 @@ std::string PipelineRuntime::snapshot_json() {
             out << ',';
         }
         out << '{'
-            << "\"id\":\"" << hex_id(frame.id) << "\","
+            << "\"id\":\"" << hex_id(frame.id, frame.format) << "\","
+            << "\"format\":\"" << (frame.format == FrameFormat::Extended ? "extended" : "standard") << "\","
             << "\"payload_hex\":\"" << hex_payload(frame) << "\",";
         if (frame.id == kEngineEcuFrameId) {
             const auto decoded = decode_engine_ecu_frame(frame);
@@ -384,7 +420,7 @@ std::string PipelineRuntime::snapshot_json() {
                 << "\"state\":\"" << state_name(decoded.signals.state) << "\","
                 << "\"summary\":\"pressure "
                 << (static_cast<double>(decoded.signals.pressure_centi_bar) / 100.0) << " bar\"";
-        } else {
+        } else if (frame.id == kVehicleControlFrameId) {
             const auto decoded = decode_vehicle_control_frame(frame);
             out << "\"quality\":\"" << (decoded.quality == DecodeQuality::Good ? "good" : "invalid") << "\","
                 << "\"rpm\":0,"
@@ -392,6 +428,40 @@ std::string PipelineRuntime::snapshot_json() {
                 << "\"sequence\":" << decoded.signals.sequence << ','
                 << "\"state\":\"" << state_name(decoded.signals.state) << "\","
                 << "\"summary\":\"vcu gear " << static_cast<unsigned>(decoded.signals.gear) << "\"";
+        } else if (j1939_frame_is_valid(frame)) {
+            const auto decoded = decode_j1939_frame(frame);
+            const unsigned rpm = decoded.id.pgn == kJ1939PgnEngineStatus
+                                     ? decoded.engine.rpm
+                                     : (decoded.id.pgn == kJ1939PgnTransmissionStatus ? decoded.transmission.rpm : 0);
+            const double temperature =
+                decoded.id.pgn == kJ1939PgnEngineStatus
+                    ? static_cast<double>(decoded.engine.temperature_centi_deg_c) / 100.0
+                    : 0.0;
+            const unsigned sequence = decoded.id.pgn == kJ1939PgnEngineStatus
+                                          ? decoded.engine.sequence
+                                          : (decoded.id.pgn == kJ1939PgnTransmissionStatus
+                                                 ? decoded.transmission.sequence
+                                                 : (decoded.id.pgn == kJ1939PgnHydraulicStatus
+                                                        ? decoded.hydraulic.sequence
+                                                        : decoded.vehicle.sequence));
+            out << "\"quality\":\"good\","
+                << "\"rpm\":" << rpm << ','
+                << "\"coolant_temperature_c\":" << temperature << ','
+                << "\"sequence\":" << sequence << ','
+                << "\"state\":\"J1939\","
+                << "\"summary\":\"" << json_escape(describe_laboratory_frame(frame)) << "\"";
+        } else {
+            const bool accepted = laboratory_frame_is_accepted(frame);
+            unsigned sequence = 0;
+            if (isobus_frame_is_valid(frame)) {
+                sequence = decode_isobus_frame(frame).implement.sequence;
+            }
+            out << "\"quality\":\"" << (accepted ? "good" : "invalid") << "\","
+                << "\"rpm\":0,"
+                << "\"coolant_temperature_c\":0,"
+                << "\"sequence\":" << sequence << ','
+                << "\"state\":\"" << (uds_frame_is_valid(frame) ? "UDS" : "ISOBUS") << "\","
+                << "\"summary\":\"" << json_escape(describe_laboratory_frame(frame)) << "\"";
         }
         out << '}';
     }

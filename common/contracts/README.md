@@ -2,7 +2,7 @@
 
 Schema version: 1
 
-These contracts are educational. Frame `0x100` is not manufacturer-specific and is not J1939-compliant.
+These contracts are educational. Frame `0x100` is not manufacturer-specific and is not J1939-compliant. P5 adds a separate educational J1939, UDS, and ISOBUS subset documented in `docs/module-specs/p5-automotive-protocols.md`.
 
 JSON schemas live in `schemas/`. Golden fixtures live in `fixtures/`. P0 stores the contracts only. Runtime codecs appear in P1 and must match these fixtures.
 
@@ -12,7 +12,7 @@ JSON schemas live in `schemas/`. Golden fixtures live in `fixtures/`. P0 stores 
 | --- | --- |
 | `bus_id` | String, P1 default `vcan-edu-0` |
 | `frame_id` | Integer CAN identifier |
-| `frame_format` | `standard` for 11-bit IDs |
+| `frame_format` | `standard` for 11-bit IDs; `extended` for 29-bit educational J1939/ISOBUS IDs |
 | `dlc` | Payload length in bytes |
 | `payload_hex` | Lowercase hex, two digits per byte, no separators |
 | `source_id` | Optional producer identity |
@@ -123,6 +123,16 @@ Invalid frames are rejected by the decoder. They are not published as live `good
 | 3 | 1 | `flags` | Bit 0 engine running, bit 1 engine FAULT |
 | 4 | 2 | `speed` | `uint16` little-endian, hundredths of km/h |
 | 6 | 2 | `sequence` | `uint16` little-endian |
+
+## P5 educational protocol subset
+
+P5 keeps `0x100`–`0x400` and adds a separate educational subset:
+
+- Extended J1939-style status PGNs `0xFF10`, `0xFF20`, `0xFF30`, and `0xFF40`
+- UDS single frames on `0x7E0` / `0x7E8`
+- ISOBUS address claim PGN `0xEE00` and implement status PGN `0xFF50`
+
+Golden fixtures live in `fixtures/j1939_engine_status_running.json`, `fixtures/uds_read_dtc_overtemp_critical.json`, and `fixtures/isobus_implement_address_claim.json`. These contracts are not manufacturer databases and they are not certified protocol stacks.
 
 ## Normalized telemetry record
 

@@ -1,5 +1,7 @@
 #include "vtel/ingest_node.hpp"
 
+#include "vtel/protocol_frames.hpp"
+
 namespace vtel {
 
 bool IngestNode::ingest(const CanFrame& frame,
@@ -7,7 +9,7 @@ bool IngestNode::ingest(const CanFrame& frame,
                         const std::string& source_id,
                         std::uint64_t simulation_time_ns,
                         std::uint64_t host_receive_monotonic_ns) {
-    if (!educational_frame_is_valid(frame)) {
+    if (!laboratory_frame_is_accepted(frame)) {
         ++rejected_;
         return false;
     }

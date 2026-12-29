@@ -18,6 +18,7 @@ typedef enum VtelHalStatus {
 
 typedef struct VtelCanFrameC {
     uint32_t id;
+    uint8_t format;
     uint8_t dlc;
     uint8_t data[8];
 } VtelCanFrameC;

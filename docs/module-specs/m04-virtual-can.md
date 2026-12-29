@@ -30,8 +30,8 @@ Malformed frames are rejected by validation before delivery. Injected drops, whe
 ## Future integration
 
 - P2 ingest consumes the same raw frame contract.
-- P5 may add a SocketCAN/`vcan` adapter behind the same interface after a capability check.
-- J1939 encoding is a later codec, not a change to `0x100`.
+- P5 adds a SocketCAN/`vcan` adapter after a capability check. Missing `vcan` is skipped.
+- P5 J1939 encoding is a separate educational subset. It does not rename `0x100`.
 
 ## Acceptance for P1
 

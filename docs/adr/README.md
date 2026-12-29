@@ -20,3 +20,4 @@ ADRs record accepted P0 decisions. Later milestones may add ADRs; they should no
 | [0014](0014-sqlite-baseline-storage.md) | SQLite baseline storage | Accepted |
 | [0015](0015-p3-firefox-laboratory.md) | P3 Firefox laboratory | Accepted |
 | [0016](0016-p4-freertos-host-target.md) | P4 FreeRTOS host target and additional ECUs | Accepted |
+| [0017](0017-p5-automotive-protocols.md) | P5 educational automotive protocol subset | Accepted |

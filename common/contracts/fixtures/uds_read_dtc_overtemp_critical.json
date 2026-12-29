@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "request": {
+    "frame_id": 2016,
+    "frame_format": "standard",
+    "dlc": 8,
+    "payload_hex": "0319020900000000"
+  },
+  "response": {
+    "frame_id": 2024,
+    "frame_format": "standard",
+    "dlc": 8,
+    "payload_hex": "0759020901020109"
+  },
+  "dtc": "0x010201",
+  "meaning": "OVERTEMP_CRITICAL latched"
+}

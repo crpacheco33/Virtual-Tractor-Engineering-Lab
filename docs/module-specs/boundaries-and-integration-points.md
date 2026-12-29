@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Simulation | Plant physics and virtual sensors | Implemented in P1 |
 | Embedded | ECU control logic | Engine ECU in P1; Transmission, Hydraulic, VCU, and FreeRTOS POSIX host target in P4 |
-| Data | CAN, ingest, processing, storage | Educational CAN in P1; ingest, processing, and SQLite in P2 |
+| Data | CAN, ingest, processing, storage | Educational CAN in P1; ingest, processing, and SQLite in P2; J1939/UDS/ISOBUS decode in P5 |
 | Control | Runs, node lifecycle, fault coordination | SCC and localhost commands in P2 |
 | Observability | Logs, metrics, traces | P3 shows backend counters; Prometheus remains later |
 | Presentation | API and Firefox UI | P3 laboratory UI; the browser never talks to firmware directly |

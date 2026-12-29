@@ -276,7 +276,7 @@ VtelHalStatus vtel_hal_can_send(VtelHalContext* ctx, const VtelCanFrameC* frame)
     }
     vtel::CanFrame converted;
     converted.id = frame->id;
-    converted.format = vtel::FrameFormat::Standard;
+    converted.format = frame->format == 1 ? vtel::FrameFormat::Extended : vtel::FrameFormat::Standard;
     converted.dlc = frame->dlc;
     for (std::uint8_t i = 0; i < 8; ++i) {
         converted.data[i] = frame->data[i];
@@ -294,6 +294,7 @@ VtelHalStatus vtel_hal_can_receive(VtelHalContext* ctx, VtelCanFrameC* out_frame
         return status;
     }
     out_frame->id = converted.id;
+    out_frame->format = converted.format == vtel::FrameFormat::Extended ? 1 : 0;
     out_frame->dlc = converted.dlc;
     for (std::uint8_t i = 0; i < 8; ++i) {
         out_frame->data[i] = converted.data[i];

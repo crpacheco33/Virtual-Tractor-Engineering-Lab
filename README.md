@@ -2,7 +2,7 @@
 
 Virtual Tractor Engineering Lab is a local, educational simulation of agricultural tractor software and electronics. The goal is an engineering laboratory in which a developer can trace a virtual sensor reading through firmware, CAN communication, and a later telemetry pipeline, then inspect faults and recorded behavior.
 
-This repository currently contains the **P4 embedded expansion**. A local browser UI operates the virtual tractor, inspects Engine, Transmission, Hydraulic, and VCU nodes, and reads live and recorded telemetry from the backend. The Engine ECU runs on a verified FreeRTOS POSIX host target.
+This repository currently contains the **P5 automotive protocol subset**. A local browser UI operates the virtual tractor, inspects Engine, Transmission, Hydraulic, and VCU nodes, and reads live and recorded telemetry from the backend. The Engine ECU runs on a verified FreeRTOS POSIX host target. Educational J1939, UDS, and ISOBUS frames are decoded by the backend.
 
 ## What this project is
 
@@ -26,10 +26,11 @@ This repository currently contains the **P4 embedded expansion**. A local browse
 | P1 — Deterministic tractor and Engine ECU | Complete |
 | P2 — Telemetry vertical slice | Complete |
 | P3 — Interactive Firefox MVP | Complete |
-| P4 — Embedded expansion | Complete, pending review |
-| P5 and later | Not started |
+| P4 — Embedded expansion | Complete |
+| P5 — Automotive protocols | Complete, pending review |
+| P6 and later | Not started |
 
-P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. QEMU Cortex-M, SocketCAN, J1939, SPDK, and PREEMPT_RT remain later learning milestones. Missing QEMU or ARM tools are reported as skipped.
+P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. P5 adds an educational J1939 subset, selected UDS/ISOBUS learning scenarios, and an optional SocketCAN adapter. Missing `vcan`, QEMU, or ARM tools are reported as skipped. SPDK and PREEMPT_RT remain later learning milestones.
 
 ## Documentation
 

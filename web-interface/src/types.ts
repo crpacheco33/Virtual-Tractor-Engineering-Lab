@@ -42,6 +42,7 @@ export interface TaskSnapshot {
 
 export interface FrameSnapshot {
   id: string
+  format?: string
   payload_hex: string
   quality: string
   rpm: number
@@ -78,6 +79,22 @@ export interface LabSnapshot {
     engine_target: string
     qemu_cortex_m: string
     qemu_reason: string
+  }
+  protocols: {
+    educational_can: string
+    j1939_subset: string
+    uds: string
+    isobus: string
+    socketcan: {
+      available: boolean
+      interface: string
+      reason: string
+    }
+  }
+  diagnostics: {
+    session: number
+    summary: string
+    isobus_claimed: boolean
   }
   tasks: TaskSnapshot[]
   storage: {

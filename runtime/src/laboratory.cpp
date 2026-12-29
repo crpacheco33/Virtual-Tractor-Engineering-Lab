@@ -19,7 +19,7 @@ void Laboratory::attach_hardware() {
     transmission_hal_.reset_local_state();
     hydraulic_hal_.reset_local_state();
     vcu_hal_.reset_local_state();
-    engine_hal_.attach_bus(&bus_, kEngineEcuFrameId);
+    engine_hal_.attach_bus(&bus_, std::nullopt);
     transmission_hal_.attach_bus(&bus_, kTransmissionEcuFrameId);
     hydraulic_hal_.attach_bus(&bus_, kHydraulicEcuFrameId);
     vcu_hal_.attach_bus(&bus_, std::nullopt);
@@ -40,6 +40,7 @@ void Laboratory::reset(std::uint64_t seed) {
     transmission_.reset();
     hydraulic_.reset();
     vcu_.reset();
+    isobus_.reset();
     FreertosEngineTarget::instance().bind(&ecu_);
     analyzer_connected_ = false;
     analyzer_id_ = 0;
@@ -47,6 +48,9 @@ void Laboratory::reset(std::uint64_t seed) {
     pipeline_id_ = 0;
     subscribe_analyzer();
     subscribe_pipeline();
+    bus_.send(encode_address_claim(kJ1939EngineAddress, educational_engine_name()));
+    bus_.send(isobus_.claim_frame());
+    isobus_.mark_claimed();
     trace_.clear();
     record_trace();
 }
@@ -91,6 +95,10 @@ void Laboratory::clear_ecu_fault() {
 
 void Laboratory::reset_ecu() {
     ecu_.queue_command(EcuCommand::Reset);
+}
+
+bool Laboratory::inject_diagnostic_request(const CanFrame& request) {
+    return bus_.send(request);
 }
 
 VirtualCanBus::SubscriberId Laboratory::subscribe_pipeline() {
@@ -262,8 +270,11 @@ void Laboratory::step() {
     }
     if (clock_.task_due(VehicleControlUnit::kCanPeriodNs)) {
         vcu_.publish_can();
+        bus_.send(isobus_.publish_status(snapshot.engine_running, snapshot.hydraulic_pressure_bar,
+                                         snapshot.vehicle_speed_kph));
     }
 
+    ecu_.poll_diagnostic_requests();
     latch_actuators();
     clock_.advance();
     record_trace();

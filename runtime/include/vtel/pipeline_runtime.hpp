@@ -34,6 +34,9 @@ public:
     void inject_cooling_loss();
     void clear_cooling_loss();
     void clear_ecu_fault();
+    CommandAck diagnostic_read_dtc(const std::string& request_id);
+    CommandAck diagnostic_read_rpm(const std::string& request_id);
+    CommandAck diagnostic_clear(const std::string& request_id);
     void set_storage_available(bool available);
     void disconnect_live();
     void tick_if_running();

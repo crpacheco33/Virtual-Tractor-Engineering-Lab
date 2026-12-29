@@ -8,8 +8,8 @@
   "properties": {
     "schema_version": { "type": "integer", "const": 1 },
     "bus_id": { "type": "string", "minLength": 1 },
-    "frame_id": { "type": "integer", "minimum": 0, "maximum": 2047 },
-    "frame_format": { "type": "string", "enum": ["standard"] },
+    "frame_id": { "type": "integer", "minimum": 0, "maximum": 536870911 },
+    "frame_format": { "type": "string", "enum": ["standard", "extended"] },
     "dlc": { "type": "integer", "minimum": 0, "maximum": 8 },
     "payload_hex": { "type": "string", "pattern": "^[0-9a-f]*$" },
     "source_id": { "type": "string", "minLength": 1 }

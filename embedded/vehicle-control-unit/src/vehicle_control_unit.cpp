@@ -1,6 +1,7 @@
 #include "vtel/vehicle_control_unit.hpp"
 
 #include "vtel/can_publish.hpp"
+#include "vtel/j1939.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -103,6 +104,7 @@ void VehicleControlUnit::publish_can() {
     signals.speed_centi_kph = speed_from_rpm_and_gear(last_rpm_.value_or(0.0), gear_);
     signals.sequence = sequence_;
     publish_hal_frame(hal_, encode_vehicle_control_frame(signals));
+    publish_hal_frame(hal_, encode_j1939_vehicle_control_status(signals));
     sequence_ = next_sequence(sequence_);
 }
 

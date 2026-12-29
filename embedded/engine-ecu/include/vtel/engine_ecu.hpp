@@ -2,10 +2,12 @@
 
 #include "vtel/can_frame.hpp"
 #include "vtel/hal_context.hpp"
+#include "vtel/uds.hpp"
 
 #include <cstdint>
 #include <deque>
 #include <optional>
+#include <string>
 
 namespace vtel {
 
@@ -33,6 +35,7 @@ public:
     void run_control();
     void publish_can();
     void run_diagnostics();
+    void poll_diagnostic_requests();
 
     EngineStateId state() const { return state_; }
     EngineFaultCode fault() const { return fault_; }
@@ -41,6 +44,8 @@ public:
     std::uint64_t control_steps() const { return control_steps_; }
     std::uint64_t publish_attempts() const { return publish_attempts_; }
     std::uint64_t diagnostic_cycles() const { return diagnostic_cycles_; }
+    std::uint8_t diagnostic_session() const { return uds_session_.session; }
+    const std::string& last_diagnostic_summary() const { return last_diagnostic_summary_; }
     std::optional<double> last_temperature_c() const { return last_temperature_c_; }
     std::optional<double> last_rpm() const { return last_rpm_; }
     bool has_sample() const { return has_sample_; }
@@ -66,6 +71,8 @@ private:
     std::uint64_t publish_attempts_ = 0;
     std::uint64_t diagnostic_cycles_ = 0;
     std::deque<EcuCommand> commands_;
+    UdsSession uds_session_{};
+    std::string last_diagnostic_summary_;
 };
 
 }  // namespace vtel

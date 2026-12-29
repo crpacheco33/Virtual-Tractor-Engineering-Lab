@@ -1,5 +1,7 @@
 #include "vtel/virtual_can_bus.hpp"
 
+#include "vtel/protocol_frames.hpp"
+
 namespace vtel {
 
 VirtualCanBus::Subscriber* VirtualCanBus::find_subscriber(SubscriberId subscriber_id) {
@@ -36,7 +38,7 @@ void VirtualCanBus::unsubscribe(SubscriberId subscriber_id) {
 }
 
 bool VirtualCanBus::send(const CanFrame& frame) {
-    if (!educational_frame_is_valid(frame)) {
+    if (!laboratory_frame_is_accepted(frame)) {
         return false;
     }
 

@@ -4,9 +4,11 @@
 #include "vtel/freertos_engine_target.hpp"
 #include "vtel/hal_context.hpp"
 #include "vtel/hydraulic_ecu.hpp"
+#include "vtel/isobus.hpp"
 #include "vtel/plant.hpp"
 #include "vtel/simulation_clock.hpp"
 #include "vtel/transmission_ecu.hpp"
+#include "vtel/uds.hpp"
 #include "vtel/vehicle_control_unit.hpp"
 #include "vtel/virtual_can_bus.hpp"
 
@@ -41,6 +43,7 @@ public:
     void clear_cooling_loss();
     void clear_ecu_fault();
     void reset_ecu();
+    bool inject_diagnostic_request(const CanFrame& request);
 
     void step();
     void step_n(int count);
@@ -51,6 +54,7 @@ public:
     const TransmissionEcu& transmission() const { return transmission_; }
     const HydraulicEcu& hydraulic() const { return hydraulic_; }
     const VehicleControlUnit& vcu() const { return vcu_; }
+    const IsobusLearningNode& isobus() const { return isobus_; }
     VirtualCanBus& bus() { return bus_; }
     HalContext& hal() { return engine_hal_; }
     std::vector<FirmwareTaskObservation> firmware_tasks() const;
@@ -84,6 +88,7 @@ private:
     TransmissionEcu transmission_;
     HydraulicEcu hydraulic_;
     VehicleControlUnit vcu_;
+    IsobusLearningNode isobus_;
     VirtualCanBus::SubscriberId analyzer_id_ = 0;
     VirtualCanBus::SubscriberId pipeline_id_ = 0;
     bool analyzer_connected_ = false;

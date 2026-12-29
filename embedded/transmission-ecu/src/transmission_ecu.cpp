@@ -1,6 +1,7 @@
 #include "vtel/transmission_ecu.hpp"
 
 #include "vtel/can_publish.hpp"
+#include "vtel/j1939.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -91,6 +92,7 @@ void TransmissionEcu::publish_can() {
     signals.speed_centi_kph = speed_to_centi(last_speed_kph_.value_or(0.0));
     signals.sequence = sequence_;
     publish_hal_frame(hal_, encode_transmission_ecu_frame(signals));
+    publish_hal_frame(hal_, encode_j1939_transmission_status(signals));
     sequence_ = next_sequence(sequence_);
 }
 

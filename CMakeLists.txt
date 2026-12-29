@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(virtual_tractor_engineering_lab
-    VERSION 0.4.0
-    DESCRIPTION "Virtual Tractor Engineering Lab P4 embedded expansion"
+    VERSION 0.5.0
+    DESCRIPTION "Virtual Tractor Engineering Lab P5 automotive protocols"
     LANGUAGES C CXX
 )
 
@@ -89,6 +89,10 @@ set(VTEL_INCLUDE_DIRS
     ${CMAKE_SOURCE_DIR}/embedded/vehicle-control-unit/include
     ${CMAKE_SOURCE_DIR}/embedded/freertos/include
     ${CMAKE_SOURCE_DIR}/communication/virtual-can/include
+    ${CMAKE_SOURCE_DIR}/communication/j1939/include
+    ${CMAKE_SOURCE_DIR}/communication/uds/include
+    ${CMAKE_SOURCE_DIR}/communication/isobus/include
+    ${CMAKE_SOURCE_DIR}/communication/socketcan/include
     ${CMAKE_SOURCE_DIR}/runtime/include
     ${CMAKE_SOURCE_DIR}/ingest-node/include
     ${CMAKE_SOURCE_DIR}/processing-node/include
@@ -107,6 +111,11 @@ add_library(vtel_p1
     embedded/freertos/src/freertos_engine_target.cpp
     communication/virtual-can/src/can_codec.cpp
     communication/virtual-can/src/virtual_can_bus.cpp
+    communication/virtual-can/src/protocol_frames.cpp
+    communication/j1939/src/j1939.cpp
+    communication/uds/src/uds.cpp
+    communication/isobus/src/isobus.cpp
+    communication/socketcan/src/socketcan_adapter.cpp
     runtime/src/laboratory.cpp
 )
 target_include_directories(vtel_p1 PUBLIC ${VTEL_INCLUDE_DIRS})
@@ -135,6 +144,9 @@ target_link_libraries(lab_runtime PRIVATE vtel_p2 Threads::Threads)
 
 add_executable(p4_target_report runtime/src/p4_target_report.cpp)
 target_link_libraries(p4_target_report PRIVATE vtel_p1)
+
+add_executable(p5_protocol_report runtime/src/p5_protocol_report.cpp)
+target_link_libraries(p5_protocol_report PRIVATE vtel_p1)
 
 enable_testing()
 add_subdirectory(tests)

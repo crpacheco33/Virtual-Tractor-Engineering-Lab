@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "bus_id": "vcan-edu-0",
+  "frame_format": "extended",
+  "pgn": "0xEE00",
+  "source_address": 132,
+  "destination_address": 255,
+  "name": {
+    "identity_number": 8194,
+    "manufacturer_code": 2046,
+    "function": 25,
+    "industry_group": 2
+  }
+}

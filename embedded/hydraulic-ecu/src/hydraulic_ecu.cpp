@@ -1,6 +1,7 @@
 #include "vtel/hydraulic_ecu.hpp"
 
 #include "vtel/can_publish.hpp"
+#include "vtel/j1939.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -73,6 +74,7 @@ void HydraulicEcu::publish_can() {
     signals.valve_permille = valve_permille_;
     signals.sequence = sequence_;
     publish_hal_frame(hal_, encode_hydraulic_ecu_frame(signals));
+    publish_hal_frame(hal_, encode_j1939_hydraulic_status(signals));
     sequence_ = next_sequence(sequence_);
 }
 

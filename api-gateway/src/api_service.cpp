@@ -114,6 +114,18 @@ ApiResponse ApiService::handle(const std::string& method, const std::string& pat
         runtime_.clear_ecu_fault();
         return json_response(200, "{\"accepted\":true}");
     }
+    if (method == "POST" && route == "/diagnostics/read-dtc") {
+        const auto ack = runtime_.diagnostic_read_dtc(request_id);
+        return json_response(ack.accepted ? 200 : 409, ack_json(ack));
+    }
+    if (method == "POST" && route == "/diagnostics/read-rpm") {
+        const auto ack = runtime_.diagnostic_read_rpm(request_id);
+        return json_response(ack.accepted ? 200 : 409, ack_json(ack));
+    }
+    if (method == "POST" && route == "/diagnostics/clear") {
+        const auto ack = runtime_.diagnostic_clear(request_id);
+        return json_response(ack.accepted ? 200 : 409, ack_json(ack));
+    }
     if (method == "GET" && route.rfind("/runs/", 0) == 0 && route.find("/telemetry") != std::string::npos) {
         const std::string prefix = "/runs/";
         const auto telemetry_pos = route.find("/telemetry");

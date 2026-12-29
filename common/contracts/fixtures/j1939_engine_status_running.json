@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "bus_id": "vcan-edu-0",
+  "frame_id": 419369088,
+  "frame_format": "extended",
+  "dlc": 8,
+  "payload_hex": "02000807fc212a00",
+  "source_id": "engine-ecu-01/j1939",
+  "pgn": "0xFF10",
+  "priority": 6,
+  "source_address": 128
+}

@@ -10,6 +10,7 @@ add_executable(vtel_unit_tests
     unit/test_ecu_and_isolation.cpp
     unit/test_p2_pipeline.cpp
     unit/test_p4_embedded.cpp
+    unit/test_p5_protocols.cpp
 )
 target_link_libraries(vtel_unit_tests PRIVATE vtel_p2)
 target_include_directories(vtel_unit_tests SYSTEM PRIVATE
@@ -24,3 +25,6 @@ add_test(NAME p2_vertical_slice COMMAND lab_runtime --self-test --db ${CMAKE_BIN
 add_test(NAME p4_freertos_host COMMAND p4_target_report)
 add_test(NAME p4_qemu_cortex_m COMMAND p4_target_report --qemu)
 set_tests_properties(p4_qemu_cortex_m PROPERTIES SKIP_RETURN_CODE 77)
+
+add_test(NAME p5_socketcan_vcan COMMAND p5_protocol_report --socketcan)
+set_tests_properties(p5_socketcan_vcan PROPERTIES SKIP_RETURN_CODE 77)
