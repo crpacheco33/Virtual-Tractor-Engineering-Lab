@@ -24,6 +24,9 @@ bool SqliteStorage::open() {
     }
 
     const char* sql =
+        "PRAGMA journal_mode=WAL;"
+        "PRAGMA synchronous=NORMAL;"
+        "PRAGMA busy_timeout=5000;"
         "CREATE TABLE IF NOT EXISTS telemetry ("
         "id INTEGER PRIMARY KEY,"
         "schema_version INTEGER NOT NULL,"
@@ -107,35 +110,63 @@ bool SqliteStorage::flush() {
     if (!available_ || db_ == nullptr) {
         return false;
     }
+    if (queue_.empty()) {
+        return true;
+    }
+    char* error = nullptr;
+    if (sqlite3_exec(db_, "BEGIN IMMEDIATE;", nullptr, nullptr, &error) != SQLITE_OK) {
+        sqlite3_free(error);
+        return false;
+    }
     while (!queue_.empty()) {
         if (!write_record(queue_.front())) {
+            sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
             return false;
         }
         queue_.pop_front();
+    }
+    if (sqlite3_exec(db_, "COMMIT;", nullptr, nullptr, &error) != SQLITE_OK) {
+        sqlite3_free(error);
+        sqlite3_exec(db_, "ROLLBACK;", nullptr, nullptr, nullptr);
+        return false;
     }
     return true;
 }
 
 std::vector<TelemetryRecord> SqliteStorage::query_range(const std::string& run_id,
                                                        const std::string& start_time_ns,
-                                                       const std::string& end_time_ns) {
+                                                       const std::string& end_time_ns,
+                                                       std::size_t limit) {
     std::vector<TelemetryRecord> rows;
     if (db_ == nullptr) {
         return rows;
     }
     sqlite3_stmt* stmt = nullptr;
-    const char* sql =
+    const char* unlimited_sql =
         "SELECT schema_version, run_id, source_id, sequence, simulation_time_ns, signal, value, "
         "unit, quality, provenance FROM telemetry "
         "WHERE run_id = ? AND CAST(simulation_time_ns AS INTEGER) >= CAST(? AS INTEGER) "
         "AND CAST(simulation_time_ns AS INTEGER) <= CAST(? AS INTEGER) "
         "ORDER BY CAST(simulation_time_ns AS INTEGER), id";
+    const char* limited_sql =
+        "SELECT schema_version, run_id, source_id, sequence, simulation_time_ns, signal, value, "
+        "unit, quality, provenance FROM ("
+        "SELECT schema_version, run_id, source_id, sequence, simulation_time_ns, signal, value, "
+        "unit, quality, provenance, id FROM telemetry "
+        "WHERE run_id = ? AND CAST(simulation_time_ns AS INTEGER) >= CAST(? AS INTEGER) "
+        "AND CAST(simulation_time_ns AS INTEGER) <= CAST(? AS INTEGER) "
+        "ORDER BY CAST(simulation_time_ns AS INTEGER) DESC, id DESC LIMIT ?"
+        ") ORDER BY CAST(simulation_time_ns AS INTEGER), id";
+    const char* sql = limit == 0 ? unlimited_sql : limited_sql;
     if (sqlite3_prepare_v2(db_, sql, -1, &stmt, nullptr) != SQLITE_OK) {
         return rows;
     }
     sqlite3_bind_text(stmt, 1, run_id.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(stmt, 2, start_time_ns.c_str(), -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(stmt, 3, end_time_ns.c_str(), -1, SQLITE_TRANSIENT);
+    if (limit != 0) {
+        sqlite3_bind_int64(stmt, 4, static_cast<sqlite3_int64>(limit));
+    }
     while (sqlite3_step(stmt) == SQLITE_ROW) {
         TelemetryRecord record;
         record.schema_version = sqlite3_column_int(stmt, 0);

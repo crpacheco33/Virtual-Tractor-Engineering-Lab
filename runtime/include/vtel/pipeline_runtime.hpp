@@ -60,7 +60,8 @@ public:
     std::vector<TelemetryRecord> query_current_run();
     std::vector<TelemetryRecord> query_run(const std::string& run_id,
                                            const std::string& start_time_ns,
-                                           const std::string& end_time_ns);
+                                           const std::string& end_time_ns,
+                                           std::size_t limit = 0);
 
     Laboratory& laboratory() { return laboratory_; }
     ControlCenter& scc() { return scc_; }

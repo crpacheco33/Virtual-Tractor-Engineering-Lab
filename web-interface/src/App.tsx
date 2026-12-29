@@ -162,32 +162,38 @@ function GanttChart({ events, tasks }: { events: RealtimeEvent[]; tasks: string[
   )
 }
 
+function TableScroll({ children }: { children: ReactNode }) {
+  return <div className="table-scroll">{children}</div>
+}
+
 function InversionTable({ title, events }: { title: string; events: RealtimeEvent[] }) {
   return (
     <div>
       <h4>{title}</h4>
-      <table>
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Task</th>
-            <th>State</th>
-            <th>Owner</th>
-            <th>Effective</th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.slice(0, 24).map((event, index) => (
-            <tr key={`${title}-${index}`}>
-              <td>{formatTime(event.simulation_time_ns)}</td>
-              <td>{event.task}</td>
-              <td>{event.state}</td>
-              <td>{event.mutex_owner || '—'}</td>
-              <td>{event.effective_priority}</td>
+      <TableScroll>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Task</th>
+              <th>State</th>
+              <th>Owner</th>
+              <th>Effective</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {events.slice(0, 24).map((event, index) => (
+              <tr key={`${title}-${index}`}>
+                <td>{formatTime(event.simulation_time_ns)}</td>
+                <td>{event.task}</td>
+                <td>{event.state}</td>
+                <td>{event.mutex_owner || '—'}</td>
+                <td>{event.effective_priority}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableScroll>
     </div>
   )
 }
@@ -219,11 +225,34 @@ export default function App() {
   const [scenario, setScenario] = useState('feasible')
   const [samples, setSamples] = useState(20)
   const [periodUs, setPeriodUs] = useState(10000)
+  const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000)
     return () => window.clearInterval(timer)
   }, [])
+
+  useEffect(() => {
+    if (!navOpen) {
+      return
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setNavOpen(false)
+      }
+    }
+    const onResize = () => {
+      if (window.innerWidth > 900) {
+        setNavOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('resize', onResize)
+    }
+  }, [navOpen])
 
   useEffect(() => {
     let cancelled = false
@@ -256,11 +285,11 @@ export default function App() {
   useEffect(() => {
     let cancelled = false
     const pollRecords = async () => {
-      if (!snapshot?.run_id) {
+      if (!snapshot?.run_id || view !== 'storage') {
         return
       }
       try {
-        const rows = await fetchTelemetry(snapshot.run_id)
+        const rows = await fetchTelemetry(snapshot.run_id, 500)
         if (!cancelled) {
           setRecords(rows)
         }
@@ -271,12 +300,12 @@ export default function App() {
       }
     }
     void pollRecords()
-    const timer = window.setInterval(() => void pollRecords(), 1000)
+    const timer = window.setInterval(() => void pollRecords(), 5000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [snapshot?.run_id])
+  }, [snapshot?.run_id, view])
 
   const times = useMemo(() => history.map((item) => simSeconds(item.simulation_time_ns)), [history])
   const rpmSeries = useMemo(() => history.map((item) => item.plant.engine_rpm), [history])
@@ -321,11 +350,21 @@ export default function App() {
   }
 
   return (
-    <div className="shell">
+    <div className={navOpen ? 'shell nav-open' : 'shell'}>
       <header className="topbar">
+        <button
+          type="button"
+          className="nav-toggle"
+          aria-expanded={navOpen}
+          aria-controls="app-nav"
+          onClick={() => setNavOpen((open) => !open)}
+        >
+          <span className="nav-toggle-bars" aria-hidden="true" />
+          <span className="sr-only">{navOpen ? 'Close navigation' : 'Open navigation'}</span>
+        </button>
         <div className="brand">
           <span className="brand-mark" />
-          Virtual Tractor Engineering Lab
+          <span className="brand-text">Virtual Tractor Engineering Lab</span>
         </div>
         <div className="stack">
           <span>Embedded</span>
@@ -341,12 +380,24 @@ export default function App() {
         <div className="clock">{clock.toLocaleString()}</div>
       </header>
 
-      <aside className="sidebar">
+      {navOpen && (
+        <button
+          type="button"
+          className="nav-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
+
+      <aside id="app-nav" className="sidebar">
         {NAV.map((item) => (
           <button
             key={item.id}
             className={view === item.id ? 'nav active' : 'nav'}
-            onClick={() => setView(item.id)}
+            onClick={() => {
+              setView(item.id)
+              setNavOpen(false)
+            }}
           >
             {item.icon}
             {item.label}
@@ -379,6 +430,7 @@ export default function App() {
               <TractorCutaway
                 engineState={snapshot?.engine_ecu.state ?? 'INITIALIZING'}
                 coolingLoss={snapshot?.plant.cooling_loss ?? false}
+                onHotspot={() => setView('ecu')}
               />
             </div>
 
@@ -391,29 +443,31 @@ export default function App() {
                   </span>
                 </div>
                 <p className="note">Engine ECU tasks run on the FreeRTOS POSIX host target and are released by the laboratory tick. Transmission, Hydraulic, and VCU remain cooperative simulation nodes.</p>
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Task</th>
-                      <th>Order</th>
-                      <th>State</th>
-                      <th>Period</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(snapshot?.tasks ?? []).map((task) => (
-                      <tr key={task.name}>
-                        <td>{task.name}</td>
-                        <td>{taskOrder(task.name)}</td>
-                        <td>
-                          <span className={`dot ${taskState(task, snapshot) === 'Running' ? 'on' : ''}`} />
-                          {taskState(task, snapshot)}
-                        </td>
-                        <td>{task.period_ms} ms</td>
+                <TableScroll>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Task</th>
+                        <th>Order</th>
+                        <th>State</th>
+                        <th>Period</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {(snapshot?.tasks ?? []).map((task) => (
+                        <tr key={task.name}>
+                          <td>{task.name}</td>
+                          <td>{taskOrder(task.name)}</td>
+                          <td>
+                            <span className={`dot ${taskState(task, snapshot) === 'Running' ? 'on' : ''}`} />
+                            {taskState(task, snapshot)}
+                          </td>
+                          <td>{task.period_ms} ms</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </TableScroll>
               </div>
 
               <div className="card">
@@ -566,28 +620,30 @@ export default function App() {
               <div>Firmware target: {snapshot?.firmware.engine_target ?? '—'}</div>
               <div>QEMU Cortex-M: {snapshot?.firmware.qemu_cortex_m ?? '—'}</div>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Order</th>
-                  <th>Period</th>
-                  <th>Model</th>
-                  <th>State</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(snapshot?.tasks ?? []).map((task) => (
-                  <tr key={task.name}>
-                    <td>{task.name}</td>
-                    <td>{taskOrder(task.name)}</td>
-                    <td>{task.period_ms} ms</td>
-                    <td>{task.model}</td>
-                    <td>{taskState(task, snapshot)}</td>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Order</th>
+                    <th>Period</th>
+                    <th>Model</th>
+                    <th>State</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(snapshot?.tasks ?? []).map((task) => (
+                    <tr key={task.name}>
+                      <td>{task.name}</td>
+                      <td>{taskOrder(task.name)}</td>
+                      <td>{task.period_ms} ms</td>
+                      <td>{task.model}</td>
+                      <td>{taskState(task, snapshot)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
           </section>
         )}
 
@@ -691,28 +747,30 @@ export default function App() {
             <h3>SIMULATED Gantt chart</h3>
             <GanttChart events={snapshot?.realtime.model.events ?? []} tasks={(snapshot?.realtime.model.tasks ?? []).map((task) => task.name)} />
             <h3>Task state transition timeline</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th>Sim time</th>
-                  <th>Task</th>
-                  <th>State</th>
-                  <th>Priority</th>
-                  <th>Effective</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(snapshot?.realtime.model.events ?? []).slice(0, 80).map((event, index) => (
-                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`} className={event.state === 'DeadlineMiss' ? 'miss-row' : undefined}>
-                    <td>{formatTime(event.simulation_time_ns)}</td>
-                    <td>{event.task}</td>
-                    <td>{event.state}</td>
-                    <td>{event.priority}</td>
-                    <td>{event.effective_priority}</td>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Sim time</th>
+                    <th>Task</th>
+                    <th>State</th>
+                    <th>Priority</th>
+                    <th>Effective</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(snapshot?.realtime.model.events ?? []).slice(0, 80).map((event, index) => (
+                    <tr key={`${event.simulation_time_ns}-${event.task}-${index}`} className={event.state === 'DeadlineMiss' ? 'miss-row' : undefined}>
+                      <td>{formatTime(event.simulation_time_ns)}</td>
+                      <td>{event.task}</td>
+                      <td>{event.state}</td>
+                      <td>{event.priority}</td>
+                      <td>{event.effective_priority}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
             <h3>SIMULATED priority inversion, mutex ownership, and effective priority</h3>
             <p className="note">{snapshot?.realtime.modeled_inversion.notes ?? 'Waiting for backend simulation events.'}</p>
             <div className="split-tables">
@@ -733,48 +791,52 @@ export default function App() {
             />
             <h3>FreeRTOS Engine lockstep traces</h3>
             <p className="note">These durations are host-monotonic observations of the POSIX FreeRTOS port. They are not simulation time and not WCET.</p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Task</th>
-                  <th>Duration ns</th>
-                  <th>Period</th>
-                  <th>Host overrun</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(snapshot?.freertos_host_traces ?? []).slice().reverse().map((trace, index) => (
-                  <tr key={`${trace.name}-${index}`}>
-                    <td>{trace.name}</td>
-                    <td>{trace.duration_ns}</td>
-                    <td>{trace.period_ms} ms</td>
-                    <td>{trace.host_period_overrun ? 'yes' : 'no'}</td>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Task</th>
+                    <th>Duration ns</th>
+                    <th>Period</th>
+                    <th>Host overrun</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(snapshot?.freertos_host_traces ?? []).slice().reverse().map((trace, index) => (
+                    <tr key={`${trace.name}-${index}`}>
+                      <td>{trace.name}</td>
+                      <td>{trace.duration_ns}</td>
+                      <td>{trace.period_ms} ms</td>
+                      <td>{trace.host_period_overrun ? 'yes' : 'no'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
             <h3>FREERTOS HOST experiment events</h3>
             <p className="note">{snapshot?.realtime.freertos_experiment.notes ?? 'Independent FreeRTOS experiment events appear after a run.'}</p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Host time</th>
-                  <th>Task</th>
-                  <th>State</th>
-                  <th>Priority</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(snapshot?.realtime.freertos_experiment.events ?? []).slice(0, 40).map((event, index) => (
-                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`}>
-                    <td>{event.simulation_time_ns}</td>
-                    <td>{event.task}</td>
-                    <td>{event.state}</td>
-                    <td>{event.priority}</td>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Host time</th>
+                    <th>Task</th>
+                    <th>State</th>
+                    <th>Priority</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(snapshot?.realtime.freertos_experiment.events ?? []).slice(0, 40).map((event, index) => (
+                    <tr key={`${event.simulation_time_ns}-${event.task}-${index}`}>
+                      <td>{event.simulation_time_ns}</td>
+                      <td>{event.task}</td>
+                      <td>{event.state}</td>
+                      <td>{event.priority}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableScroll>
             <div className="timeline">
               {(snapshot?.tasks ?? []).map((task) => (
                 <div key={task.name} className="timeline-row">
@@ -805,37 +867,39 @@ export default function App() {
               <div>Last diagnostic: {snapshot?.diagnostics.summary || 'none'}</div>
               <div>ISOBUS claimed: {snapshot?.diagnostics.isobus_claimed ? 'yes' : 'no'}</div>
             </div>
-            <table>
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Seq</th>
-                  <th>State</th>
-                  <th>RPM</th>
-                  <th>Temp</th>
-                  <th>Summary</th>
-                  <th>Quality</th>
-                  <th>Payload</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(snapshot?.frames ?? [])
-                  .slice()
-                  .reverse()
-                  .map((frame) => (
-                    <tr key={`${frame.id}-${frame.sequence}-${frame.payload_hex}`}>
-                      <td>{frame.id}</td>
-                      <td>{frame.sequence}</td>
-                      <td>{frame.state}</td>
-                      <td>{frame.rpm}</td>
-                      <td>{frame.coolant_temperature_c.toFixed(2)}</td>
-                      <td>{frame.summary}</td>
-                      <td>{frame.quality}</td>
-                      <td>{frame.payload_hex}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
+            <TableScroll>
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Seq</th>
+                    <th>State</th>
+                    <th>RPM</th>
+                    <th>Temp</th>
+                    <th>Summary</th>
+                    <th>Quality</th>
+                    <th>Payload</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(snapshot?.frames ?? [])
+                    .slice()
+                    .reverse()
+                    .map((frame) => (
+                      <tr key={`${frame.id}-${frame.sequence}-${frame.payload_hex}`}>
+                        <td>{frame.id}</td>
+                        <td>{frame.sequence}</td>
+                        <td>{frame.state}</td>
+                        <td>{frame.rpm}</td>
+                        <td>{frame.coolant_temperature_c.toFixed(2)}</td>
+                        <td>{frame.summary}</td>
+                        <td>{frame.quality}</td>
+                        <td>{frame.payload_hex}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </TableScroll>
           </section>
         )}
 

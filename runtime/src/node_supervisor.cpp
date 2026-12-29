@@ -373,7 +373,8 @@ bool NodeSupervisor::flush_storage() {
 
 std::vector<TelemetryRecord> NodeSupervisor::query_run(const std::string& run_id,
                                                       const std::string& start_time_ns,
-                                                      const std::string& end_time_ns) {
+                                                      const std::string& end_time_ns,
+                                                      std::size_t limit) {
     {
         std::lock_guard<std::mutex> lock(impl_->mutex);
         impl_->query_waiting = true;
@@ -384,13 +385,14 @@ std::vector<TelemetryRecord> NodeSupervisor::query_run(const std::string& run_id
         query << "{\"schema_version\":1,\"type\":\"query\",\"request_id\":\"" << json_escape(impl_->query_request_id) << "\","
               << "\"run_id\":\"" << json_escape(run_id) << "\","
               << "\"from\":\"" << json_escape(start_time_ns) << "\","
-              << "\"to\":\"" << json_escape(end_time_ns) << "\"}";
+              << "\"to\":\"" << json_escape(end_time_ns) << "\","
+              << "\"limit\":\"" << limit << "\"}";
         if (impl_->storage.connection && impl_->storage.connection->connected()) {
             impl_->storage.connection->send_line(query.str());
         }
     }
     std::unique_lock<std::mutex> lock(impl_->mutex);
-    impl_->cv.wait_for(lock, std::chrono::milliseconds(2500), [&]() { return impl_->query_done; });
+    impl_->cv.wait_for(lock, std::chrono::milliseconds(8000), [&]() { return impl_->query_done; });
     impl_->query_waiting = false;
     return impl_->query_rows;
 }

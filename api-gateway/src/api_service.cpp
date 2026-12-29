@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <sstream>
+#include <string>
 
 namespace vtel {
 namespace {
@@ -149,7 +150,19 @@ ApiResponse ApiService::handle(const std::string& method, const std::string& pat
         const std::string run_id = route.substr(prefix.size(), telemetry_pos - prefix.size());
         const std::string start = query_value(path, "from").empty() ? "0" : query_value(path, "from");
         const std::string end = query_value(path, "to").empty() ? "18446744073709551615" : query_value(path, "to");
-        const auto rows = runtime_.query_run(run_id, start, end);
+        const std::string limit_text = query_value(path, "limit");
+        std::size_t limit = 500;
+        if (!limit_text.empty()) {
+            try {
+                limit = static_cast<std::size_t>(std::stoull(limit_text));
+            } catch (...) {
+                limit = 500;
+            }
+        }
+        if (limit == 0 || limit > 2000) {
+            limit = 2000;
+        }
+        const auto rows = runtime_.query_run(run_id, start, end, limit);
         std::ostringstream out;
         out << '[';
         for (std::size_t i = 0; i < rows.size(); ++i) {

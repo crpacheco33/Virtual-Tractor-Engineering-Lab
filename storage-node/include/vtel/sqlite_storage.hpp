@@ -27,7 +27,8 @@ public:
     bool append_batch(const std::vector<TelemetryRecord>& records) override;
     std::vector<TelemetryRecord> query_range(const std::string& run_id,
                                              const std::string& start_time_ns,
-                                             const std::string& end_time_ns) override;
+                                             const std::string& end_time_ns,
+                                             std::size_t limit = 0) override;
     bool flush() override;
     StorageHealth health() const override;
 

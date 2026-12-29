@@ -49,3 +49,10 @@ CPackSourceConfig.cmake
 
 # Frontend dependencies
 web-interface/node_modules/
+
+# Local demonstration TLS material and credentials
+deploy/certs/
+deploy/.env
+deploy/.demo-credentials
+deploy/Caddyfile
+

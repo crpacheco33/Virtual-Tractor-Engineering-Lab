@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <sstream>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -80,7 +81,14 @@ int main(int argc, char** argv) {
                     const auto run_id = vtel::json_string_field(fields, "run_id").value_or("");
                     const auto start = vtel::json_string_field(fields, "from").value_or("0");
                     const auto end = vtel::json_string_field(fields, "to").value_or("18446744073709551615");
-                    const auto rows = storage.query_range(run_id, start, end);
+                    const auto limit_text = vtel::json_string_field(fields, "limit").value_or("0");
+                    std::size_t limit = 0;
+                    try {
+                        limit = static_cast<std::size_t>(std::stoull(limit_text));
+                    } catch (...) {
+                        limit = 0;
+                    }
+                    const auto rows = storage.query_range(run_id, start, end, limit);
                     std::ostringstream begin;
                     begin << "{\"schema_version\":1,\"type\":\"query_begin\",\"request_id\":\"" << vtel::json_escape(request_id)
                           << "\",\"count\":" << rows.size() << '}';

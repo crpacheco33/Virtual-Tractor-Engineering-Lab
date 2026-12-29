@@ -19,9 +19,11 @@ export function post(path: string, body: Record<string, unknown> = {}): Promise<
   return request(path, { method: 'POST', body: JSON.stringify(body) })
 }
 
-export function fetchTelemetry(runId: string): Promise<TelemetryRecord[]> {
+export function fetchTelemetry(runId: string, limit = 500): Promise<TelemetryRecord[]> {
   if (!runId) {
     return Promise.resolve([])
   }
-  return request<TelemetryRecord[]>(`/runs/${runId}/telemetry?from=0&to=18446744073709551615`)
+  return request<TelemetryRecord[]>(
+    `/runs/${runId}/telemetry?from=0&to=18446744073709551615&limit=${limit}`,
+  )
 }

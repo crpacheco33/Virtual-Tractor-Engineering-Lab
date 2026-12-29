@@ -22,7 +22,8 @@ public:
     virtual bool append_batch(const std::vector<TelemetryRecord>& records) = 0;
     virtual std::vector<TelemetryRecord> query_range(const std::string& run_id,
                                                      const std::string& start_time_ns,
-                                                     const std::string& end_time_ns) = 0;
+                                                     const std::string& end_time_ns,
+                                                     std::size_t limit = 0) = 0;
     virtual bool flush() = 0;
     virtual StorageHealth health() const = 0;
 };

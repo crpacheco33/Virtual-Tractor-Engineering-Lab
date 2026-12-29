@@ -1,0 +1,23 @@
+{
+	default_sni {$VTEL_PUBLIC_IP}
+}
+
+{$VTEL_PUBLIC_IP} {
+	tls {
+		issuer acme {
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+	}
+	basic_auth {
+		{$VTEL_BASIC_AUTH_USER} {$VTEL_BASIC_AUTH_HASH}
+	}
+	reverse_proxy lab:8080
+}

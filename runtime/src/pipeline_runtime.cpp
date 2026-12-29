@@ -378,16 +378,17 @@ std::vector<TelemetryRecord> PipelineRuntime::query_current_run() {
 
 std::vector<TelemetryRecord> PipelineRuntime::query_run(const std::string& run_id,
                                                        const std::string& start_time_ns,
-                                                       const std::string& end_time_ns) {
+                                                       const std::string& end_time_ns,
+                                                       std::size_t limit) {
     std::unique_lock<std::recursive_mutex> lock(mutex_);
     if (distributed_ && supervisor_) {
         NodeSupervisor* supervisor = supervisor_.get();
         lock.unlock();
         supervisor->flush_storage();
-        return supervisor->query_run(run_id, start_time_ns, end_time_ns);
+        return supervisor->query_run(run_id, start_time_ns, end_time_ns, limit);
     }
     storage_.flush();
-    return storage_.query_range(run_id, start_time_ns, end_time_ns);
+    return storage_.query_range(run_id, start_time_ns, end_time_ns, limit);
 }
 
 std::string PipelineRuntime::health_json() {

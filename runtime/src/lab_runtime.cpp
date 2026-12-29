@@ -61,6 +61,7 @@ int run_self_test(const std::string& db_path) {
 int main(int argc, char** argv) {
     std::string db_path = "vtel-run.sqlite";
     std::string ui_root = "web-interface/dist";
+    std::string bind_host = "127.0.0.1";
     bool serve = false;
     bool self_test = false;
     std::uint16_t port = 8080;
@@ -71,6 +72,8 @@ int main(int argc, char** argv) {
             db_path = argv[++i];
         } else if (arg == "--ui" && i + 1 < argc) {
             ui_root = argv[++i];
+        } else if (arg == "--bind" && i + 1 < argc) {
+            bind_host = argv[++i];
         } else if (arg == "--serve") {
             serve = true;
         } else if (arg == "--self-test") {
@@ -108,15 +111,15 @@ int main(int argc, char** argv) {
     });
 
     vtel::ApiService api(runtime);
-    vtel::HttpServer server(api, "127.0.0.1", port);
+    vtel::HttpServer server(api, bind_host, port);
     server.set_static_root(ui_root);
     if (!server.start()) {
         ticking = false;
         stepper.join();
-        std::cerr << "failed to bind localhost API\n";
+        std::cerr << "failed to bind API on " << bind_host << '\n';
         return 1;
     }
-    std::cout << "lab_runtime listening on 127.0.0.1:" << server.port() << '\n';
+    std::cout << "lab_runtime listening on " << bind_host << ":" << server.port() << '\n';
     server.serve_forever();
     ticking = false;
     stepper.join();

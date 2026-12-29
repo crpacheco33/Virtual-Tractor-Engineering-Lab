@@ -1,0 +1,15 @@
+.git
+.cursor
+build
+build-*
+cmake-build-*
+web-interface/node_modules
+web-interface/dist
+**/*.sqlite
+**/*.sqlite-journal
+**/*.db
+deploy/certs
+deploy/.env
+deploy/.demo-credentials
+*.o
+*.a

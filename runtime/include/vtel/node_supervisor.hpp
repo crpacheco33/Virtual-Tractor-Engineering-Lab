@@ -58,7 +58,8 @@ public:
     bool flush_storage();
     std::vector<TelemetryRecord> query_run(const std::string& run_id,
                                            const std::string& start_time_ns,
-                                           const std::string& end_time_ns);
+                                           const std::string& end_time_ns,
+                                           std::size_t limit = 0);
     DistributionSnapshot snapshot() const;
     int node_pid(const std::string& id) const;
     bool kill_node_for_test(const std::string& id);

@@ -3,11 +3,13 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
 
 namespace vtel {
 namespace {
@@ -88,6 +90,18 @@ bool is_api_route(const std::string& path) {
            path.rfind("/realtime", 0) == 0 || path.rfind("/diagnostics", 0) == 0;
 }
 
+bool send_all(int client_fd, const std::string& payload) {
+    std::size_t sent = 0;
+    while (sent < payload.size()) {
+        const ssize_t n = send(client_fd, payload.data() + sent, payload.size() - sent, 0);
+        if (n <= 0) {
+            return false;
+        }
+        sent += static_cast<std::size_t>(n);
+    }
+    return true;
+}
+
 }  // namespace
 
 HttpServer::HttpServer(ApiService& api, std::string host, std::uint16_t port)
@@ -114,7 +128,7 @@ bool HttpServer::start() {
     if (bind(listen_fd_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
         return false;
     }
-    if (listen(listen_fd_, 8) != 0) {
+    if (listen(listen_fd_, 128) != 0) {
         return false;
     }
     sockaddr_in bound{};
@@ -127,6 +141,11 @@ bool HttpServer::start() {
 }
 
 void HttpServer::handle_client(int client_fd) {
+    timeval timeout{};
+    timeout.tv_sec = 30;
+    setsockopt(client_fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
+    setsockopt(client_fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
+
     const std::string request = read_request(client_fd);
     std::istringstream stream(request);
     std::string method;
@@ -159,19 +178,25 @@ void HttpServer::handle_client(int client_fd) {
                 response = ApiResponse{200, mime_type(relative), buffer.str()};
             }
         }
+    } else if (method == "GET" && (path.rfind("/health", 0) == 0 || path.rfind("/snapshot", 0) == 0)) {
+        response = api_.handle(method, path, body);
     } else {
+        std::lock_guard<std::mutex> lock(api_mutex_);
         response = api_.handle(method, path, body);
     }
 
+    const bool html = response.content_type.find("text/html") != std::string::npos;
+    const char* cache = html ? "no-store" : "no-cache";
     std::ostringstream out;
     out << "HTTP/1.1 " << response.status << ' ' << status_text(response.status) << "\r\n"
         << "Content-Type: " << response.content_type << "\r\n"
         << "Content-Length: " << response.body.size() << "\r\n"
+        << "Cache-Control: " << cache << "\r\n"
         << "Access-Control-Allow-Origin: *\r\n"
         << "Connection: close\r\n\r\n"
         << response.body;
     const std::string payload = out.str();
-    send(client_fd, payload.data(), payload.size(), 0);
+    send_all(client_fd, payload);
 }
 
 void HttpServer::serve_forever() {
@@ -180,8 +205,19 @@ void HttpServer::serve_forever() {
         if (client_fd < 0) {
             continue;
         }
-        handle_client(client_fd);
-        close(client_fd);
+        if (inflight_.load() >= 32) {
+            const std::string busy =
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain\r\nContent-Length: 4\r\nConnection: close\r\n\r\nbusy";
+            send_all(client_fd, busy);
+            close(client_fd);
+            continue;
+        }
+        inflight_.fetch_add(1);
+        std::thread([this, client_fd]() {
+            handle_client(client_fd);
+            close(client_fd);
+            inflight_.fetch_sub(1);
+        }).detach();
     }
 }
 
