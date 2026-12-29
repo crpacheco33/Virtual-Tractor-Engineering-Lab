@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(virtual_tractor_engineering_lab
-    VERSION 0.5.0
-    DESCRIPTION "Virtual Tractor Engineering Lab P5 automotive protocols"
+    VERSION 0.6.0
+    DESCRIPTION "Virtual Tractor Engineering Lab P6 real-time systems"
     LANGUAGES C CXX
 )
 
@@ -93,6 +93,7 @@ set(VTEL_INCLUDE_DIRS
     ${CMAKE_SOURCE_DIR}/communication/uds/include
     ${CMAKE_SOURCE_DIR}/communication/isobus/include
     ${CMAKE_SOURCE_DIR}/communication/socketcan/include
+    ${CMAKE_SOURCE_DIR}/realtime-lab/include
     ${CMAKE_SOURCE_DIR}/runtime/include
     ${CMAKE_SOURCE_DIR}/ingest-node/include
     ${CMAKE_SOURCE_DIR}/processing-node/include
@@ -131,6 +132,10 @@ add_library(vtel_p2
     api-gateway/src/api_service.cpp
     api-gateway/src/http_server.cpp
     runtime/src/pipeline_runtime.cpp
+    realtime-lab/src/rt_capability.cpp
+    realtime-lab/src/scheduler_model.cpp
+    realtime-lab/src/native_experiment.cpp
+    realtime-lab/src/realtime_report.cpp
 )
 target_include_directories(vtel_p2 PUBLIC ${VTEL_INCLUDE_DIRS})
 target_link_libraries(vtel_p2 PUBLIC vtel_p1 sqlite3)
@@ -147,6 +152,9 @@ target_link_libraries(p4_target_report PRIVATE vtel_p1)
 
 add_executable(p5_protocol_report runtime/src/p5_protocol_report.cpp)
 target_link_libraries(p5_protocol_report PRIVATE vtel_p1)
+
+add_executable(p6_realtime_report runtime/src/p6_realtime_report.cpp)
+target_link_libraries(p6_realtime_report PRIVATE vtel_p2)
 
 enable_testing()
 add_subdirectory(tests)

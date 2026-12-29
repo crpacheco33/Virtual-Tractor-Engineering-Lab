@@ -58,6 +58,7 @@ public:
     VirtualCanBus& bus() { return bus_; }
     HalContext& hal() { return engine_hal_; }
     std::vector<FirmwareTaskObservation> firmware_tasks() const;
+    std::vector<HostTaskTrace> firmware_host_traces() const;
 
     VirtualCanBus::SubscriberId subscribe_analyzer();
     VirtualCanBus::SubscriberId subscribe_pipeline();

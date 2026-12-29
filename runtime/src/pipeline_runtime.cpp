@@ -5,6 +5,7 @@
 #include "vtel/j1939.hpp"
 #include "vtel/json_util.hpp"
 #include "vtel/protocol_frames.hpp"
+#include "vtel/realtime_lab.hpp"
 #include "vtel/socketcan_adapter.hpp"
 #include "vtel/uds.hpp"
 
@@ -235,6 +236,14 @@ CommandAck PipelineRuntime::diagnostic_clear(const std::string& request_id) {
     return CommandAck{request_id, true, "clear dtc requested"};
 }
 
+CommandAck PipelineRuntime::run_realtime_experiment(const std::string& request_id) {
+    RealtimeLabReport report = run_realtime_lab();
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+    realtime_report_ = std::move(report);
+    realtime_ran_ = true;
+    return CommandAck{request_id, true, "realtime experiment completed"};
+}
+
 void PipelineRuntime::set_storage_available(bool available) {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     storage_.set_available(available);
@@ -357,6 +366,41 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"summary\":\"" << json_escape(laboratory_.ecu().last_diagnostic_summary()) << "\","
         << "\"isobus_claimed\":" << (laboratory_.isobus().claimed() ? "true" : "false")
         << "},";
+    RealtimeLabReport realtime = realtime_ran_ ? realtime_report_ : RealtimeLabReport{};
+    if (!realtime_ran_) {
+        realtime.capability = probe_rt_capability();
+        realtime.model = run_scheduler_model();
+        realtime.modeled_inversion = run_modeled_priority_inversion();
+        realtime.fifo.policy = "SCHED_FIFO";
+        realtime.rr.policy = "SCHED_RR";
+        if (!realtime.capability.sched_fifo) {
+            realtime.fifo.skipped = true;
+            realtime.fifo.skip_reason = realtime.capability.fifo_reason;
+            realtime.native_inversion.skipped = true;
+            realtime.native_inversion.skip_reason = realtime.capability.fifo_reason;
+        }
+        if (!realtime.capability.sched_rr) {
+            realtime.rr.skipped = true;
+            realtime.rr.skip_reason = realtime.capability.rr_reason;
+        }
+        realtime.native_inversion.provenance = "native_observed";
+        realtime.native_inversion.clock_domain = "host_monotonic";
+    }
+    out << "\"realtime\":" << realtime_report_json(realtime) << ',';
+    out << "\"freertos_host_traces\":[";
+    const auto traces = laboratory_.firmware_host_traces();
+    for (std::size_t i = 0; i < traces.size(); ++i) {
+        if (i != 0) {
+            out << ',';
+        }
+        out << "{\"name\":\"" << json_escape(traces[i].name) << "\","
+            << "\"duration_ns\":" << traces[i].duration_ns << ','
+            << "\"period_ms\":" << traces[i].period_ms << ','
+            << "\"host_period_overrun\":" << (traces[i].host_period_overrun ? "true" : "false") << ','
+            << "\"provenance\":\"native_observed\","
+            << "\"clock_domain\":\"host_monotonic\"}";
+    }
+    out << "],";
     out << "\"tasks\":[";
     const auto tasks = laboratory_.firmware_tasks();
     for (std::size_t i = 0; i < tasks.size(); ++i) {

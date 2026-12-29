@@ -110,6 +110,76 @@ export interface LabSnapshot {
     queue_depth: number
   }
   frames: FrameSnapshot[]
+  realtime: {
+    capability: {
+      clock_monotonic: boolean
+      affinity: boolean
+      sched_fifo: boolean
+      sched_rr: boolean
+      preempt_rt: boolean
+      cpu_count: number
+      rtprio_limit: number
+      fifo_reason: string
+      rr_reason: string
+      affinity_reason: string
+      preempt_rt_reason: string
+      kernel: string
+    }
+    model: {
+      provenance: string
+      clock_domain: string
+      deadline_misses: number
+      notes: string
+      events: { simulation_time_ns: string; task: string; state: string; priority: number }[]
+    }
+    normal: RealtimeNativeReport
+    affinity: RealtimeNativeReport
+    fifo: RealtimeNativeReport
+    rr: RealtimeNativeReport
+    modeled_inversion: RealtimeInversionReport
+    native_inversion: RealtimeInversionReport
+  }
+  freertos_host_traces: {
+    name: string
+    duration_ns: number
+    period_ms: number
+    host_period_overrun: boolean
+    provenance: string
+    clock_domain: string
+  }[]
+}
+
+export interface RealtimeNativeReport {
+  ran: boolean
+  skipped: boolean
+  skip_reason: string
+  policy: string
+  provenance: string
+  clock_domain: string
+  affinity_pinned: boolean
+  cpu: number
+  period_us: number
+  cycles: number
+  min_latency_ns: number
+  avg_latency_ns: number
+  max_latency_ns: number
+  jitter_ns: number
+  max_execution_ns: number
+  deadline_misses: number
+  wcet_claimed: boolean
+  notes: string
+}
+
+export interface RealtimeInversionReport {
+  ran: boolean
+  skipped: boolean
+  skip_reason: string
+  provenance: string
+  clock_domain: string
+  high_wait_without_inherit_ns: number
+  high_wait_with_inherit_ns: number
+  inheritance_reduced_wait: boolean
+  notes: string
 }
 
 export interface TelemetryRecord {

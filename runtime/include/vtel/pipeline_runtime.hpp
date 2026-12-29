@@ -4,6 +4,7 @@
 #include "vtel/ingest_node.hpp"
 #include "vtel/laboratory.hpp"
 #include "vtel/processing_node.hpp"
+#include "vtel/realtime_lab.hpp"
 #include "vtel/sqlite_storage.hpp"
 
 #include <cstdint>
@@ -37,6 +38,7 @@ public:
     CommandAck diagnostic_read_dtc(const std::string& request_id);
     CommandAck diagnostic_read_rpm(const std::string& request_id);
     CommandAck diagnostic_clear(const std::string& request_id);
+    CommandAck run_realtime_experiment(const std::string& request_id);
     void set_storage_available(bool available);
     void disconnect_live();
     void tick_if_running();
@@ -64,6 +66,8 @@ private:
     SqliteStorage storage_;
     ControlCenter scc_{};
     std::deque<CanFrame> recent_frames_;
+    RealtimeLabReport realtime_report_{};
+    bool realtime_ran_ = false;
     mutable std::recursive_mutex mutex_;
 };
 

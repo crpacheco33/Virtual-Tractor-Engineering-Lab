@@ -11,6 +11,7 @@ add_executable(vtel_unit_tests
     unit/test_p2_pipeline.cpp
     unit/test_p4_embedded.cpp
     unit/test_p5_protocols.cpp
+    unit/test_p6_realtime.cpp
 )
 target_link_libraries(vtel_unit_tests PRIVATE vtel_p2)
 target_include_directories(vtel_unit_tests SYSTEM PRIVATE
@@ -28,3 +29,8 @@ set_tests_properties(p4_qemu_cortex_m PROPERTIES SKIP_RETURN_CODE 77)
 
 add_test(NAME p5_socketcan_vcan COMMAND p5_protocol_report --socketcan)
 set_tests_properties(p5_socketcan_vcan PROPERTIES SKIP_RETURN_CODE 77)
+
+add_test(NAME p6_sched_fifo COMMAND p6_realtime_report --fifo)
+set_tests_properties(p6_sched_fifo PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME p6_preempt_rt COMMAND p6_realtime_report --preempt-rt)
+set_tests_properties(p6_preempt_rt PROPERTIES SKIP_RETURN_CODE 77)

@@ -1,7 +1,7 @@
 # Virtual Tractor Engineering Lab
 ## General Architecture and Implementation Plan
 
-**Status:** P5 automotive protocols implemented; pending review  
+**Status:** P6 real-time systems implemented; pending review  
 **P0 refinements:** See Section 11 and `docs/adr/`
 **Target environment:** Ubuntu Linux (x86-64), Mozilla Firefox, local development  
 **Primary languages:** C++17, C for firmware, TypeScript/React for the web interface  

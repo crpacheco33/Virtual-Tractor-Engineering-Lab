@@ -126,6 +126,10 @@ ApiResponse ApiService::handle(const std::string& method, const std::string& pat
         const auto ack = runtime_.diagnostic_clear(request_id);
         return json_response(ack.accepted ? 200 : 409, ack_json(ack));
     }
+    if (method == "POST" && route == "/realtime/run") {
+        const auto ack = runtime_.run_realtime_experiment(request_id);
+        return json_response(ack.accepted ? 200 : 409, ack_json(ack));
+    }
     if (method == "GET" && route.rfind("/runs/", 0) == 0 && route.find("/telemetry") != std::string::npos) {
         const std::string prefix = "/runs/";
         const auto telemetry_pos = route.find("/telemetry");

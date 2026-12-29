@@ -2,7 +2,7 @@
 
 Virtual Tractor Engineering Lab is a local, educational simulation of agricultural tractor software and electronics. The goal is an engineering laboratory in which a developer can trace a virtual sensor reading through firmware, CAN communication, and a later telemetry pipeline, then inspect faults and recorded behavior.
 
-This repository currently contains the **P5 automotive protocol subset**. A local browser UI operates the virtual tractor, inspects Engine, Transmission, Hydraulic, and VCU nodes, and reads live and recorded telemetry from the backend. The Engine ECU runs on a verified FreeRTOS POSIX host target. Educational J1939, UDS, and ISOBUS frames are decoded by the backend.
+This repository currently contains the **P6 real-time execution lab**. A local browser UI operates the virtual tractor, inspects Engine, Transmission, Hydraulic, and VCU nodes, and reads live and recorded telemetry from the backend. The Engine ECU runs on a verified FreeRTOS POSIX host target. Educational J1939, UDS, and ISOBUS frames are decoded by the backend. Scheduler experiments keep simulation time and host monotonic measurements separate.
 
 ## What this project is
 
@@ -27,10 +27,11 @@ This repository currently contains the **P5 automotive protocol subset**. A loca
 | P2 — Telemetry vertical slice | Complete |
 | P3 — Interactive Firefox MVP | Complete |
 | P4 — Embedded expansion | Complete |
-| P5 — Automotive protocols | Complete, pending review |
-| P6 and later | Not started |
+| P5 — Automotive protocols | Complete |
+| P6 — Real-time systems | Complete, pending review |
+| P7 and later | Not started |
 
-P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. P5 adds an educational J1939 subset, selected UDS/ISOBUS learning scenarios, and an optional SocketCAN adapter. Missing `vcan`, QEMU, or ARM tools are reported as skipped. SPDK and PREEMPT_RT remain later learning milestones.
+P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. P5 adds an educational J1939 subset, selected UDS/ISOBUS learning scenarios, and an optional SocketCAN adapter. P6 adds scheduler modeling and native timing experiments. Missing `vcan`, QEMU, ARM, `SCHED_FIFO`, or `PREEMPT_RT` support is reported as skipped. SPDK remains a later learning milestone.
 
 ## Documentation
 

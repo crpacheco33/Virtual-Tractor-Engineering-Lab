@@ -1,6 +1,6 @@
 # Later modules (M05–M11)
 
-These modules were specified in P0. P2 implements M05–M08 and a localhost REST subset of M11. P3 implements the Firefox laboratory UI with REST polling. P4 adds additional ECUs and a FreeRTOS POSIX host target. P5 adds educational J1939, UDS, ISOBUS, and an optional SocketCAN adapter. M09, M10, WebSocket live streams, QEMU Cortex-M, and later storage backends remain future work.
+These modules were specified in P0. P2 implements M05–M08 and a localhost REST subset of M11. P3 implements the Firefox laboratory UI with REST polling. P4 adds additional ECUs and a FreeRTOS POSIX host target. P5 adds educational J1939, UDS, ISOBUS, and an optional SocketCAN adapter. P6 implements M09. M10, WebSocket live streams, QEMU Cortex-M, and later storage backends remain future work.
 
 ## M05 — Ingest Node
 

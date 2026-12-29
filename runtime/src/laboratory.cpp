@@ -236,6 +236,10 @@ std::vector<FirmwareTaskObservation> Laboratory::firmware_tasks() const {
     return tasks;
 }
 
+std::vector<HostTaskTrace> Laboratory::firmware_host_traces() const {
+    return FreertosEngineTarget::instance().host_traces();
+}
+
 void Laboratory::step() {
     if (paused_) {
         return;

@@ -458,7 +458,7 @@ export default function App() {
               <div className="card-head">
                 <h3>System Trends</h3>
               </div>
-              <p className="note">Counters come from ingest and storage health. Latency and deadline misses belong to a later real-time milestone.</p>
+              <p className="note">Counters come from ingest and storage health. Scheduler latency and deadline misses are shown in Task Timeline from backend experiments.</p>
               <TrendChart
                 primary={ingestSeries}
                 secondary={dropSeries}
@@ -519,8 +519,89 @@ export default function App() {
 
         {view === 'scheduler' && (
           <section className="panel">
-            <h2>Firmware task timeline</h2>
-            <p className="note">Engine tasks report FreeRTOS POSIX host observations. Additional ECUs report cooperative run counts. This is not a hard real-time measurement.</p>
+            <h2>Real-time execution lab</h2>
+            <p className="note">
+              The scheduler model uses simulation time. Native measurements use the host monotonic clock. Observed
+              maximum latency is not a proven WCET. Missing SCHED_FIFO, SCHED_RR, or PREEMPT_RT is reported as skipped.
+            </p>
+            <div className="controls">
+              <button onClick={() => void command('/realtime/run', { request_id: 'ui-rt' })}>Run native experiment</button>
+            </div>
+            <div className="kv">
+              <div>Kernel: {snapshot?.realtime.capability.kernel ?? '—'}</div>
+              <div>Affinity: {snapshot?.realtime.capability.affinity ? 'available' : snapshot?.realtime.capability.affinity_reason ?? '—'}</div>
+              <div>SCHED_FIFO: {snapshot?.realtime.capability.sched_fifo ? 'available' : `skipped: ${snapshot?.realtime.capability.fifo_reason ?? '—'}`}</div>
+              <div>SCHED_RR: {snapshot?.realtime.capability.sched_rr ? 'available' : `skipped: ${snapshot?.realtime.capability.rr_reason ?? '—'}`}</div>
+              <div>PREEMPT_RT: {snapshot?.realtime.capability.preempt_rt ? 'available' : `skipped: ${snapshot?.realtime.capability.preempt_rt_reason ?? '—'}`}</div>
+              <div>Model deadline misses: {snapshot?.realtime.model.deadline_misses ?? '—'}</div>
+              <div>
+                Native SCHED_OTHER:{' '}
+                {snapshot?.realtime.normal.ran
+                  ? `max latency ${snapshot.realtime.normal.max_latency_ns} ns, jitter ${snapshot.realtime.normal.jitter_ns} ns, misses ${snapshot.realtime.normal.deadline_misses}`
+                  : 'not run yet'}
+              </div>
+              <div>
+                Native affinity:{' '}
+                {snapshot?.realtime.affinity.ran
+                  ? `pinned cpu ${snapshot.realtime.affinity.cpu}, max latency ${snapshot.realtime.affinity.max_latency_ns} ns`
+                  : snapshot?.realtime.affinity.skipped
+                    ? `skipped: ${snapshot.realtime.affinity.skip_reason}`
+                    : 'not run yet'}
+              </div>
+              <div>
+                Modeled inversion wait: {snapshot?.realtime.modeled_inversion.high_wait_without_inherit_ns ?? '—'} ns without
+                inheritance, {snapshot?.realtime.modeled_inversion.high_wait_with_inherit_ns ?? '—'} ns with inheritance
+              </div>
+              <div>
+                Native inversion:{' '}
+                {snapshot?.realtime.native_inversion.ran
+                  ? `${snapshot.realtime.native_inversion.high_wait_without_inherit_ns} / ${snapshot.realtime.native_inversion.high_wait_with_inherit_ns} ns`
+                  : `skipped: ${snapshot?.realtime.native_inversion.skip_reason ?? 'not run'}`}
+              </div>
+            </div>
+            <h3>Deterministic model events</h3>
+            <table>
+              <thead>
+                <tr>
+                  <th>Sim time</th>
+                  <th>Task</th>
+                  <th>State</th>
+                  <th>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(snapshot?.realtime.model.events ?? []).map((event, index) => (
+                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`}>
+                    <td>{formatTime(event.simulation_time_ns)}</td>
+                    <td>{event.task}</td>
+                    <td>{event.state}</td>
+                    <td>{event.priority}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3>FreeRTOS host traces</h3>
+            <p className="note">These durations are host-monotonic observations of the POSIX FreeRTOS port. They are not simulation time and not WCET.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Task</th>
+                  <th>Duration ns</th>
+                  <th>Period</th>
+                  <th>Host overrun</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(snapshot?.freertos_host_traces ?? []).slice().reverse().map((trace, index) => (
+                  <tr key={`${trace.name}-${index}`}>
+                    <td>{trace.name}</td>
+                    <td>{trace.duration_ns}</td>
+                    <td>{trace.period_ms} ms</td>
+                    <td>{trace.host_period_overrun ? 'yes' : 'no'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
             <div className="timeline">
               {(snapshot?.tasks ?? []).map((task) => (
                 <div key={task.name} className="timeline-row">

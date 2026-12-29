@@ -6,9 +6,12 @@
 
 #include <atomic>
 #include <chrono>
+#include <mutex>
 #include <pthread.h>
 #include <stdexcept>
 #include <thread>
+#include <time.h>
+#include <vector>
 
 namespace vtel {
 namespace {
@@ -38,6 +41,29 @@ std::atomic<int> g_request{0};
 std::atomic<int> g_completed{0};
 std::atomic<std::uint32_t> g_due_mask{0};
 pthread_t g_scheduler_thread{};
+std::mutex g_trace_mutex;
+std::vector<HostTaskTrace> g_traces;
+
+std::uint64_t host_monotonic_ns() {
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<std::uint64_t>(ts.tv_sec) * 1000000000ull + static_cast<std::uint64_t>(ts.tv_nsec);
+}
+
+void record_trace(const char* name, std::uint32_t period_ms, std::uint64_t start_ns, std::uint64_t complete_ns) {
+    HostTaskTrace trace;
+    trace.name = name;
+    trace.host_start_ns = start_ns;
+    trace.host_complete_ns = complete_ns;
+    trace.duration_ns = complete_ns - start_ns;
+    trace.period_ms = period_ms;
+    trace.host_period_overrun = trace.duration_ns > static_cast<std::uint64_t>(period_ms) * 1000000ull;
+    std::lock_guard<std::mutex> lock(g_trace_mutex);
+    g_traces.push_back(trace);
+    if (g_traces.size() > 32) {
+        g_traces.erase(g_traces.begin());
+    }
+}
 
 const char* task_state_name(eTaskState state) {
     switch (state) {
@@ -94,16 +120,24 @@ void orchestrator_task(void*) {
         if (g_request.exchange(0) == 1) {
             const std::uint32_t due = g_due_mask.load();
             if ((due & 0x1u) != 0) {
+                const std::uint64_t start_ns = host_monotonic_ns();
                 release_job(EngineJob::Acquire);
+                record_trace("Sensor Read", 20, start_ns, host_monotonic_ns());
             }
             if ((due & 0x2u) != 0) {
+                const std::uint64_t start_ns = host_monotonic_ns();
                 release_job(EngineJob::Control);
+                record_trace("Engine Control", 10, start_ns, host_monotonic_ns());
             }
             if ((due & 0x4u) != 0) {
+                const std::uint64_t start_ns = host_monotonic_ns();
                 release_job(EngineJob::Can);
+                record_trace("CAN Tx", 100, start_ns, host_monotonic_ns());
             }
             if ((due & 0x8u) != 0) {
+                const std::uint64_t start_ns = host_monotonic_ns();
                 release_job(EngineJob::Diagnostics);
+                record_trace("Diagnostics", 1000, start_ns, host_monotonic_ns());
             }
             g_completed.store(1);
         } else {
@@ -218,6 +252,11 @@ std::vector<FirmwareTaskObservation> FreertosEngineTarget::observations() const 
         out.push_back(observation);
     }
     return out;
+}
+
+std::vector<HostTaskTrace> FreertosEngineTarget::host_traces() const {
+    std::lock_guard<std::mutex> lock(g_trace_mutex);
+    return g_traces;
 }
 
 }  // namespace vtel
