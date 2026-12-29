@@ -111,6 +111,18 @@ export interface LabSnapshot {
   }
   frames: FrameSnapshot[]
   realtime: {
+    status: {
+      state: string
+      progress_percent: number
+      detail: string
+      busy: boolean
+    }
+    environment: {
+      kernel: string
+      cpu_count: number
+      loadavg: string
+      notes: string
+    }
     capability: {
       clock_monotonic: boolean
       affinity: boolean
@@ -124,20 +136,28 @@ export interface LabSnapshot {
       affinity_reason: string
       preempt_rt_reason: string
       kernel: string
+      loadavg: string
+      probe_mode: string
     }
-    model: {
-      provenance: string
-      clock_domain: string
-      deadline_misses: number
-      notes: string
-      events: { simulation_time_ns: string; task: string; state: string; priority: number }[]
-    }
+    model: RealtimeModelReport
+    overload_model: RealtimeModelReport
     normal: RealtimeNativeReport
     affinity: RealtimeNativeReport
     fifo: RealtimeNativeReport
     rr: RealtimeNativeReport
     modeled_inversion: RealtimeInversionReport
     native_inversion: RealtimeInversionReport
+    freertos_experiment: {
+      ran: boolean
+      skipped: boolean
+      skip_reason: string
+      provenance: string
+      clock_domain: string
+      deadline_overruns: number
+      notes: string
+      events: RealtimeEvent[]
+    }
+    comparison_notes: string
   }
   freertos_host_traces: {
     name: string
@@ -149,6 +169,26 @@ export interface LabSnapshot {
   }[]
 }
 
+export interface RealtimeEvent {
+  simulation_time_ns: string
+  task: string
+  state: string
+  priority: number
+  effective_priority: number
+  mutex_owner: string
+  job_id: number
+}
+
+export interface RealtimeModelReport {
+  provenance: string
+  clock_domain: string
+  scenario: string
+  deadline_misses: number
+  notes: string
+  tasks: { name: string; id: number; priority: number; period_ms: number; deadline_ms: number; execution_ms: number }[]
+  events: RealtimeEvent[]
+}
+
 export interface RealtimeNativeReport {
   ran: boolean
   skipped: boolean
@@ -157,17 +197,25 @@ export interface RealtimeNativeReport {
   provenance: string
   clock_domain: string
   affinity_pinned: boolean
+  affinity_verified: boolean
   cpu: number
   period_us: number
   cycles: number
   min_latency_ns: number
   avg_latency_ns: number
+  median_latency_ns: number
+  p95_latency_ns: number
+  p99_latency_ns: number
+  p999_latency_ns: number
   max_latency_ns: number
   jitter_ns: number
+  jitter_range_ns: number
   max_execution_ns: number
   deadline_misses: number
+  cpu_utilization: number
   wcet_claimed: boolean
   notes: string
+  latency_histogram: { lower_ns: number; upper_ns: number; count: number }[]
 }
 
 export interface RealtimeInversionReport {
@@ -180,6 +228,8 @@ export interface RealtimeInversionReport {
   high_wait_with_inherit_ns: number
   inheritance_reduced_wait: boolean
   notes: string
+  without_inherit_events: RealtimeEvent[]
+  with_inherit_events: RealtimeEvent[]
 }
 
 export interface TelemetryRecord {

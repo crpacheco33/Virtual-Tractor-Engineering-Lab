@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { fetchSnapshot, fetchTelemetry, post } from './api'
-import { DualAxisChart, Sparkline, TrendChart } from './charts'
+import { DualAxisChart, HistogramChart, Sparkline, TrendChart } from './charts'
 import { TractorCutaway } from './TractorCutaway'
-import type { LabSnapshot, TelemetryRecord, ViewId } from './types'
+import type { LabSnapshot, RealtimeEvent, TelemetryRecord, ViewId } from './types'
 import './App.css'
 
 const NAV: { id: ViewId; label: string; icon: ReactNode }[] = [
@@ -121,6 +121,77 @@ function taskOrder(name: string): number {
   return 7
 }
 
+function GanttChart({ events, tasks }: { events: RealtimeEvent[]; tasks: string[] }) {
+  if (events.length === 0 || tasks.length === 0) {
+    return <div className="empty-chart">Waiting for backend records</div>
+  }
+  const end = Math.max(...events.map((event) => Number(event.simulation_time_ns)), 1)
+  return (
+    <div className="gantt">
+      {tasks.map((task) => {
+        const bars: { start: number; end: number }[] = []
+        let start: number | null = null
+        for (const event of events) {
+          if (event.task !== task) {
+            continue
+          }
+          const time = Number(event.simulation_time_ns)
+          if (event.state === 'Running') {
+            start = time
+          }
+          if (start !== null && (event.state === 'Preempted' || event.state === 'Complete' || event.state === 'Blocked')) {
+            bars.push({ start, end: time === start ? time + 1_000_000 : time })
+            start = null
+          }
+        }
+        return (
+          <div key={task} className="gantt-row">
+            <span>{task}</span>
+            <div className="gantt-track">
+              {bars.map((bar, index) => (
+                <i
+                  key={`${task}-${index}`}
+                  style={{ left: `${(bar.start / end) * 100}%`, width: `${Math.max(1, ((bar.end - bar.start) / end) * 100)}%` }}
+                />
+              ))}
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function InversionTable({ title, events }: { title: string; events: RealtimeEvent[] }) {
+  return (
+    <div>
+      <h4>{title}</h4>
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Task</th>
+            <th>State</th>
+            <th>Owner</th>
+            <th>Effective</th>
+          </tr>
+        </thead>
+        <tbody>
+          {events.slice(0, 24).map((event, index) => (
+            <tr key={`${title}-${index}`}>
+              <td>{formatTime(event.simulation_time_ns)}</td>
+              <td>{event.task}</td>
+              <td>{event.state}</td>
+              <td>{event.mutex_owner || '—'}</td>
+              <td>{event.effective_priority}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function scheduleBlocks(periodMs: number, color: string) {
   const blocks = []
   for (let t = 0; t < 100; t += periodMs) {
@@ -145,6 +216,9 @@ export default function App() {
   const [throttle, setThrottle] = useState(40)
   const [load, setLoad] = useState(20)
   const [clock, setClock] = useState(() => new Date())
+  const [scenario, setScenario] = useState('feasible')
+  const [samples, setSamples] = useState(20)
+  const [periodUs, setPeriodUs] = useState(10000)
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(new Date()), 1000)
@@ -524,29 +598,78 @@ export default function App() {
               The scheduler model uses simulation time. Native measurements use the host monotonic clock. Observed
               maximum latency is not a proven WCET. Missing SCHED_FIFO, SCHED_RR, or PREEMPT_RT is reported as skipped.
             </p>
+            <div className="badge-row">
+              <span className="prov simulated">SIMULATED</span>
+              <span className="prov freertos">FREERTOS HOST</span>
+              <span className="prov native">NATIVE LINUX</span>
+              <span className="prov skipped">SKIPPED</span>
+            </div>
             <div className="controls">
-              <button onClick={() => void command('/realtime/run', { request_id: 'ui-rt' })}>Run native experiment</button>
+              <label>
+                Scenario
+                <select value={scenario} onChange={(event) => setScenario(event.target.value)}>
+                  <option value="feasible">feasible</option>
+                  <option value="overload">overload</option>
+                  <option value="equal_priority">equal_priority</option>
+                </select>
+              </label>
+              <label>
+                Samples
+                <input type="number" min={4} max={40} value={samples} onChange={(event) => setSamples(Number(event.target.value))} />
+              </label>
+              <label>
+                Period us
+                <input type="number" min={1000} max={20000} value={periodUs} onChange={(event) => setPeriodUs(Number(event.target.value))} />
+              </label>
+              <button
+                disabled={snapshot?.realtime.status.busy}
+                onClick={() =>
+                  void command('/realtime/run', {
+                    request_id: 'ui-rt',
+                    scenario,
+                    samples,
+                    period_us: periodUs,
+                    work_ns: 150000,
+                  })
+                }
+              >
+                Run experiment
+              </button>
+              <button onClick={() => window.open('/realtime/export', '_blank')}>Export JSON</button>
             </div>
             <div className="kv">
+              <div>
+                Experiment: {snapshot?.realtime.status.state ?? 'idle'} ({snapshot?.realtime.status.progress_percent ?? 0}%)
+              </div>
               <div>Kernel: {snapshot?.realtime.capability.kernel ?? '—'}</div>
+              <div>Load average: {snapshot?.realtime.environment.loadavg || snapshot?.realtime.capability.loadavg || '—'}</div>
+              <div>Probe: {snapshot?.realtime.capability.probe_mode ?? '—'}</div>
               <div>Affinity: {snapshot?.realtime.capability.affinity ? 'available' : snapshot?.realtime.capability.affinity_reason ?? '—'}</div>
               <div>SCHED_FIFO: {snapshot?.realtime.capability.sched_fifo ? 'available' : `skipped: ${snapshot?.realtime.capability.fifo_reason ?? '—'}`}</div>
               <div>SCHED_RR: {snapshot?.realtime.capability.sched_rr ? 'available' : `skipped: ${snapshot?.realtime.capability.rr_reason ?? '—'}`}</div>
               <div>PREEMPT_RT: {snapshot?.realtime.capability.preempt_rt ? 'available' : `skipped: ${snapshot?.realtime.capability.preempt_rt_reason ?? '—'}`}</div>
               <div>Model deadline misses: {snapshot?.realtime.model.deadline_misses ?? '—'}</div>
+              <div>Overload deadline misses: {snapshot?.realtime.overload_model.deadline_misses ?? '—'}</div>
               <div>
                 Native SCHED_OTHER:{' '}
                 {snapshot?.realtime.normal.ran
-                  ? `max latency ${snapshot.realtime.normal.max_latency_ns} ns, jitter ${snapshot.realtime.normal.jitter_ns} ns, misses ${snapshot.realtime.normal.deadline_misses}`
-                  : 'not run yet'}
+                  ? `max ${snapshot.realtime.normal.max_latency_ns} ns, median ${snapshot.realtime.normal.median_latency_ns} ns, p95 ${snapshot.realtime.normal.p95_latency_ns} ns, jitter ${snapshot.realtime.normal.jitter_ns} ns, misses ${snapshot.realtime.normal.deadline_misses}`
+                  : snapshot?.realtime.normal.skipped
+                    ? `skipped: ${snapshot.realtime.normal.skip_reason}`
+                    : 'not run yet'}
               </div>
               <div>
                 Native affinity:{' '}
                 {snapshot?.realtime.affinity.ran
-                  ? `pinned cpu ${snapshot.realtime.affinity.cpu}, max latency ${snapshot.realtime.affinity.max_latency_ns} ns`
+                  ? `pinned cpu ${snapshot.realtime.affinity.cpu}, verified ${snapshot.realtime.affinity.affinity_verified ? 'yes' : 'no'}, max latency ${snapshot.realtime.affinity.max_latency_ns} ns`
                   : snapshot?.realtime.affinity.skipped
                     ? `skipped: ${snapshot.realtime.affinity.skip_reason}`
                     : 'not run yet'}
+              </div>
+              <div>
+                Policy comparison: SCHED_OTHER {snapshot?.realtime.normal.ran ? `${snapshot.realtime.normal.max_latency_ns} ns` : '—'}; FIFO{' '}
+                {snapshot?.realtime.fifo.skipped ? 'SKIPPED' : snapshot?.realtime.fifo.ran ? `${snapshot.realtime.fifo.max_latency_ns} ns` : 'not run'}; RR{' '}
+                {snapshot?.realtime.rr.skipped ? 'SKIPPED' : snapshot?.realtime.rr.ran ? `${snapshot.realtime.rr.max_latency_ns} ns` : 'not run'}
               </div>
               <div>
                 Modeled inversion wait: {snapshot?.realtime.modeled_inversion.high_wait_without_inherit_ns ?? '—'} ns without
@@ -558,8 +681,16 @@ export default function App() {
                   ? `${snapshot.realtime.native_inversion.high_wait_without_inherit_ns} / ${snapshot.realtime.native_inversion.high_wait_with_inherit_ns} ns`
                   : `skipped: ${snapshot?.realtime.native_inversion.skip_reason ?? 'not run'}`}
               </div>
+              <div>
+                FreeRTOS experiment:{' '}
+                {snapshot?.realtime.freertos_experiment.ran
+                  ? `${snapshot.realtime.freertos_experiment.events.length} host events, overruns ${snapshot.realtime.freertos_experiment.deadline_overruns}`
+                  : `skipped: ${snapshot?.realtime.freertos_experiment.skip_reason ?? 'not run'}`}
+              </div>
             </div>
-            <h3>Deterministic model events</h3>
+            <h3>SIMULATED Gantt chart</h3>
+            <GanttChart events={snapshot?.realtime.model.events ?? []} tasks={(snapshot?.realtime.model.tasks ?? []).map((task) => task.name)} />
+            <h3>Task state transition timeline</h3>
             <table>
               <thead>
                 <tr>
@@ -567,20 +698,40 @@ export default function App() {
                   <th>Task</th>
                   <th>State</th>
                   <th>Priority</th>
+                  <th>Effective</th>
                 </tr>
               </thead>
               <tbody>
-                {(snapshot?.realtime.model.events ?? []).map((event, index) => (
-                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`}>
+                {(snapshot?.realtime.model.events ?? []).slice(0, 80).map((event, index) => (
+                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`} className={event.state === 'DeadlineMiss' ? 'miss-row' : undefined}>
                     <td>{formatTime(event.simulation_time_ns)}</td>
                     <td>{event.task}</td>
                     <td>{event.state}</td>
                     <td>{event.priority}</td>
+                    <td>{event.effective_priority}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            <h3>FreeRTOS host traces</h3>
+            <h3>SIMULATED priority inversion, mutex ownership, and effective priority</h3>
+            <p className="note">{snapshot?.realtime.modeled_inversion.notes ?? 'Waiting for backend simulation events.'}</p>
+            <div className="split-tables">
+              <InversionTable title="Without inheritance" events={snapshot?.realtime.modeled_inversion.without_inherit_events ?? []} />
+              <InversionTable title="With inheritance" events={snapshot?.realtime.modeled_inversion.with_inherit_events ?? []} />
+            </div>
+            <h3>NATIVE LINUX latency distribution</h3>
+            <HistogramChart bins={snapshot?.realtime.normal.latency_histogram ?? []} />
+            <h3>NATIVE LINUX jitter</h3>
+            <p className="note">
+              Jitter is the sample standard deviation of wakeup latency. Range {snapshot?.realtime.normal.jitter_range_ns ?? '—'} ns.
+              P99 {snapshot?.realtime.normal.p99_latency_ns ?? '—'} ns, P99.9 {snapshot?.realtime.normal.p999_latency_ns ?? '—'} ns.
+              CPU utilization {snapshot?.realtime.normal.cpu_utilization ?? '—'}.
+            </p>
+            <Sparkline
+              values={(snapshot?.realtime.normal.latency_histogram ?? []).map((bin) => bin.count)}
+              color="#4cc9f0"
+            />
+            <h3>FreeRTOS Engine lockstep traces</h3>
             <p className="note">These durations are host-monotonic observations of the POSIX FreeRTOS port. They are not simulation time and not WCET.</p>
             <table>
               <thead>
@@ -598,6 +749,28 @@ export default function App() {
                     <td>{trace.duration_ns}</td>
                     <td>{trace.period_ms} ms</td>
                     <td>{trace.host_period_overrun ? 'yes' : 'no'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3>FREERTOS HOST experiment events</h3>
+            <p className="note">{snapshot?.realtime.freertos_experiment.notes ?? 'Independent FreeRTOS experiment events appear after a run.'}</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Host time</th>
+                  <th>Task</th>
+                  <th>State</th>
+                  <th>Priority</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(snapshot?.realtime.freertos_experiment.events ?? []).slice(0, 40).map((event, index) => (
+                  <tr key={`${event.simulation_time_ns}-${event.task}-${index}`}>
+                    <td>{event.simulation_time_ns}</td>
+                    <td>{event.task}</td>
+                    <td>{event.state}</td>
+                    <td>{event.priority}</td>
                   </tr>
                 ))}
               </tbody>

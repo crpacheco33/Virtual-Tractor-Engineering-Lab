@@ -89,6 +89,31 @@ export function DualAxisChart({
   )
 }
 
+export function HistogramChart({ bins }: { bins: { lower_ns: number; upper_ns: number; count: number }[] }) {
+  if (bins.length === 0) {
+    return <div className="empty-chart">Waiting for backend records</div>
+  }
+  const max = Math.max(...bins.map((bin) => bin.count), 1)
+  return (
+    <svg viewBox="0 0 100 40" className="sparkline" preserveAspectRatio="none">
+      {bins.map((bin, index) => {
+        const height = (bin.count / max) * 36
+        const width = 100 / bins.length
+        return (
+          <rect
+            key={`${bin.lower_ns}-${index}`}
+            x={index * width + 1}
+            y={38 - height}
+            width={Math.max(1, width - 2)}
+            height={height}
+            fill="#7cff6b"
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
 export function TrendChart({
   primary,
   secondary,

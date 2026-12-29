@@ -84,7 +84,8 @@ std::string mime_type(const std::string& path) {
 
 bool is_api_route(const std::string& path) {
     return path.rfind("/health", 0) == 0 || path.rfind("/snapshot", 0) == 0 || path.rfind("/runs", 0) == 0 ||
-           path.rfind("/engine", 0) == 0 || path.rfind("/faults", 0) == 0 || path.rfind("/ecu", 0) == 0;
+           path.rfind("/engine", 0) == 0 || path.rfind("/faults", 0) == 0 || path.rfind("/ecu", 0) == 0 ||
+           path.rfind("/realtime", 0) == 0 || path.rfind("/diagnostics", 0) == 0;
 }
 
 }  // namespace

@@ -2,6 +2,7 @@
 
 #include "vtel/json_util.hpp"
 
+#include <cstdint>
 #include <sstream>
 
 namespace vtel {
@@ -127,8 +128,20 @@ ApiResponse ApiService::handle(const std::string& method, const std::string& pat
         return json_response(ack.accepted ? 200 : 409, ack_json(ack));
     }
     if (method == "POST" && route == "/realtime/run") {
-        const auto ack = runtime_.run_realtime_experiment(request_id);
+        ExperimentRequest request;
+        request.scenario = json_string_field(fields, "scenario").value_or("feasible");
+        request.native.samples = static_cast<std::uint32_t>(json_number_field(fields, "samples").value_or(20.0));
+        request.native.period_us = static_cast<std::uint32_t>(json_number_field(fields, "period_us").value_or(10000.0));
+        request.native.work_ns = static_cast<std::uint64_t>(json_number_field(fields, "work_ns").value_or(150000.0));
+        request.native.repetitions = static_cast<std::uint32_t>(json_number_field(fields, "repetitions").value_or(1.0));
+        const auto ack = runtime_.run_realtime_experiment(request_id, request);
         return json_response(ack.accepted ? 200 : 409, ack_json(ack));
+    }
+    if (method == "GET" && route == "/realtime/export") {
+        return json_response(200, runtime_.realtime_export_json());
+    }
+    if (method == "GET" && route == "/realtime/status") {
+        return json_response(200, runtime_.realtime_export_json());
     }
     if (method == "GET" && route.rfind("/runs/", 0) == 0 && route.find("/telemetry") != std::string::npos) {
         const std::string prefix = "/runs/";

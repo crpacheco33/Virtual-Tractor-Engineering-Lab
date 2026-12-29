@@ -416,6 +416,57 @@ td {
   background: linear-gradient(90deg, #1f7a32, #7cff6b);
 }
 
+.badge-row {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.prov {
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.prov.simulated { background: #16324a; color: #9ad4ff; }
+.prov.freertos { background: #2a2140; color: #d2b4ff; }
+.prov.native { background: #16351d; color: #b6f5b0; }
+.prov.skipped { background: #3a1818; color: #ffb4a8; }
+
+.gantt-row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.gantt-track {
+  position: relative;
+  height: 14px;
+  background: #102028;
+  border-radius: 4px;
+}
+
+.gantt-track i {
+  position: absolute;
+  top: 2px;
+  height: 10px;
+  background: #7cff6b;
+  border-radius: 3px;
+}
+
+.split-tables {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.miss-row {
+  color: #ffb4a8;
+}
+
 .error {
   color: #ffb4a8;
   width: 100%;

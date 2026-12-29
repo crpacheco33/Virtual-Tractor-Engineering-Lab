@@ -74,6 +74,10 @@ std::string hex_payload(const CanFrame& frame) {
 
 PipelineRuntime::PipelineRuntime(std::string storage_path) : storage_(std::move(storage_path)) {}
 
+PipelineRuntime::~PipelineRuntime() {
+    realtime_controller_.shutdown();
+}
+
 bool PipelineRuntime::open() {
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     return storage_.open();
@@ -237,11 +241,19 @@ CommandAck PipelineRuntime::diagnostic_clear(const std::string& request_id) {
 }
 
 CommandAck PipelineRuntime::run_realtime_experiment(const std::string& request_id) {
-    RealtimeLabReport report = run_realtime_lab();
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    realtime_report_ = std::move(report);
-    realtime_ran_ = true;
-    return CommandAck{request_id, true, "realtime experiment completed"};
+    return run_realtime_experiment(request_id, ExperimentRequest{});
+}
+
+CommandAck PipelineRuntime::run_realtime_experiment(const std::string& request_id, const ExperimentRequest& request) {
+    std::string error;
+    if (!realtime_controller_.start(request, error)) {
+        return CommandAck{request_id, false, error};
+    }
+    return CommandAck{request_id, true, "realtime experiment started"};
+}
+
+std::string PipelineRuntime::realtime_export_json() {
+    return vtel::realtime_export_json(realtime_controller_.report());
 }
 
 void PipelineRuntime::set_storage_available(bool available) {
@@ -366,26 +378,7 @@ std::string PipelineRuntime::snapshot_json() {
         << "\"summary\":\"" << json_escape(laboratory_.ecu().last_diagnostic_summary()) << "\","
         << "\"isobus_claimed\":" << (laboratory_.isobus().claimed() ? "true" : "false")
         << "},";
-    RealtimeLabReport realtime = realtime_ran_ ? realtime_report_ : RealtimeLabReport{};
-    if (!realtime_ran_) {
-        realtime.capability = probe_rt_capability();
-        realtime.model = run_scheduler_model();
-        realtime.modeled_inversion = run_modeled_priority_inversion();
-        realtime.fifo.policy = "SCHED_FIFO";
-        realtime.rr.policy = "SCHED_RR";
-        if (!realtime.capability.sched_fifo) {
-            realtime.fifo.skipped = true;
-            realtime.fifo.skip_reason = realtime.capability.fifo_reason;
-            realtime.native_inversion.skipped = true;
-            realtime.native_inversion.skip_reason = realtime.capability.fifo_reason;
-        }
-        if (!realtime.capability.sched_rr) {
-            realtime.rr.skipped = true;
-            realtime.rr.skip_reason = realtime.capability.rr_reason;
-        }
-        realtime.native_inversion.provenance = "native_observed";
-        realtime.native_inversion.clock_domain = "host_monotonic";
-    }
+    const RealtimeLabReport realtime = realtime_controller_.report();
     out << "\"realtime\":" << realtime_report_json(realtime) << ',';
     out << "\"freertos_host_traces\":[";
     const auto traces = laboratory_.firmware_host_traces();

@@ -23,3 +23,4 @@ ADR-0004 keeps simulation time as the laboratory clock. Host measurements must n
 
 - The Task Timeline view can show model events, capability skips, native reports, and FreeRTOS host traces from the backend.
 - A later `PREEMPT_RT` or privileged RT job can fill the skipped rows without changing the clock-domain rules.
+- ADR-0019 records the later scheduler, inversion, worker, and FreeRTOS experiment upgrades.

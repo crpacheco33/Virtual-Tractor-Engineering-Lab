@@ -18,6 +18,10 @@ namespace vtel {
 class PipelineRuntime {
 public:
     explicit PipelineRuntime(std::string storage_path);
+    ~PipelineRuntime();
+
+    PipelineRuntime(const PipelineRuntime&) = delete;
+    PipelineRuntime& operator=(const PipelineRuntime&) = delete;
 
     bool open();
     CommandAck start_run(const std::string& request_id, std::uint64_t seed);
@@ -39,6 +43,8 @@ public:
     CommandAck diagnostic_read_rpm(const std::string& request_id);
     CommandAck diagnostic_clear(const std::string& request_id);
     CommandAck run_realtime_experiment(const std::string& request_id);
+    CommandAck run_realtime_experiment(const std::string& request_id, const ExperimentRequest& request);
+    std::string realtime_export_json();
     void set_storage_available(bool available);
     void disconnect_live();
     void tick_if_running();
@@ -66,8 +72,7 @@ private:
     SqliteStorage storage_;
     ControlCenter scc_{};
     std::deque<CanFrame> recent_frames_;
-    RealtimeLabReport realtime_report_{};
-    bool realtime_ran_ = false;
+    ExperimentController realtime_controller_{};
     mutable std::recursive_mutex mutex_;
 };
 

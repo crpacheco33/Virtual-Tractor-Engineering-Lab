@@ -77,9 +77,9 @@ P0–P5 are complete. P6 is implemented and awaiting review. Later milestones st
 | ID | Task | Depends on | Tests |
 | --- | --- | --- | --- |
 | P6-01 | Probe affinity, FIFO, RR, and PREEMPT_RT | Unprivileged suite | Missing RT features skipped |
-| P6-02 | Deterministic scheduler model and modeled inversion | P6-01 | Reproducible timeline; inheritance reduces modeled wait |
-| P6-03 | Native SCHED_OTHER and optional affinity measurements | P6-01 | Host monotonic latency/jitter; WCET not claimed |
-| P6-04 | Snapshot, UI, and FreeRTOS host traces | P6-03 | Task Timeline shows backend model, skips, and traces |
+| P6-02 | Configurable scheduler, overload misses, and event-derived inversion | P6-01 | Reproducible timeline; inheritance reduces simulated wait |
+| P6-03 | Async native worker, verified affinity, and documented metrics | P6-01 | Host monotonic latency/jitter; WCET not claimed |
+| P6-04 | Snapshot, UI, Engine traces, and FreeRTOS experiment process | P6-03 | Task Timeline shows backend model, skips, histograms, and traces |
 
 ## Later milestones
 

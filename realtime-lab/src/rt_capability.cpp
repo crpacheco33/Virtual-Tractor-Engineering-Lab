@@ -3,10 +3,10 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
-#include <pthread.h>
 #include <sched.h>
 #include <sys/resource.h>
 #include <sys/utsname.h>
+#include <time.h>
 #include <unistd.h>
 
 namespace vtel {
@@ -16,27 +16,27 @@ std::string errno_reason(const char* prefix, int error) {
     return std::string(prefix) + ": " + std::strerror(error);
 }
 
-bool try_policy(int policy, std::string& reason) {
-    sched_param param{};
-    param.sched_priority = 1;
-    const int rc = pthread_setschedparam(pthread_self(), policy, &param);
-    if (rc != 0) {
-        reason = errno_reason("scheduler policy unavailable", rc);
-        return false;
+std::string read_loadavg() {
+    std::ifstream load("/proc/loadavg");
+    std::string line;
+    if (load && std::getline(load, line)) {
+        return line;
     }
-    sched_param restore{};
-    restore.sched_priority = 0;
-    pthread_setschedparam(pthread_self(), SCHED_OTHER, &restore);
-    reason = "available";
-    return true;
+    return {};
 }
 
 }  // namespace
 
 RtCapability probe_rt_capability() {
     RtCapability capability;
-    capability.clock_monotonic = true;
+    capability.probe_mode = "read_only";
     capability.cpu_count = static_cast<int>(sysconf(_SC_NPROCESSORS_ONLN));
+    capability.loadavg = read_loadavg();
+
+    timespec resolution{};
+    if (clock_getres(CLOCK_MONOTONIC, &resolution) == 0) {
+        capability.clock_monotonic = true;
+    }
 
     utsname name{};
     if (uname(&name) == 0) {
@@ -48,22 +48,26 @@ RtCapability probe_rt_capability() {
         capability.rtprio_limit = static_cast<int>(limit.rlim_cur);
     }
 
-    cpu_set_t original{};
-    cpu_set_t pinned{};
-    CPU_ZERO(&pinned);
-    CPU_SET(0, &pinned);
-    if (sched_getaffinity(0, sizeof(original), &original) == 0 &&
-        sched_setaffinity(0, sizeof(pinned), &pinned) == 0) {
-        capability.affinity = true;
-        capability.affinity_reason = "available";
-        sched_setaffinity(0, sizeof(original), &original);
+    cpu_set_t current{};
+    if (sched_getaffinity(0, sizeof(current), &current) == 0 && capability.cpu_count >= 1) {
+        capability.affinity = CPU_ISSET(0, &current) || capability.cpu_count > 0;
+        capability.affinity_reason = "available for experiment-time verification";
     } else {
         capability.affinity = false;
         capability.affinity_reason = errno_reason("CPU affinity unavailable", errno);
     }
 
-    capability.sched_fifo = try_policy(SCHED_FIFO, capability.fifo_reason);
-    capability.sched_rr = try_policy(SCHED_RR, capability.rr_reason);
+    if (capability.rtprio_limit > 0) {
+        capability.sched_fifo = true;
+        capability.sched_rr = true;
+        capability.fifo_reason = "RLIMIT_RTPRIO allows a later experiment-time SCHED_FIFO attempt";
+        capability.rr_reason = "RLIMIT_RTPRIO allows a later experiment-time SCHED_RR attempt";
+    } else {
+        capability.sched_fifo = false;
+        capability.sched_rr = false;
+        capability.fifo_reason = "SCHED_FIFO unavailable: RLIMIT_RTPRIO is 0 for this unprivileged account";
+        capability.rr_reason = "SCHED_RR unavailable: RLIMIT_RTPRIO is 0 for this unprivileged account";
+    }
 
     std::ifstream realtime("/sys/kernel/realtime");
     int flag = 0;

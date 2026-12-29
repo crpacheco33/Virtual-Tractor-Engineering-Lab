@@ -134,11 +134,18 @@ add_library(vtel_p2
     runtime/src/pipeline_runtime.cpp
     realtime-lab/src/rt_capability.cpp
     realtime-lab/src/scheduler_model.cpp
+    realtime-lab/src/inversion_model.cpp
+    realtime-lab/src/metrics.cpp
+    realtime-lab/src/posix_thread.cpp
     realtime-lab/src/native_experiment.cpp
+    realtime-lab/src/freertos_host_experiment.cpp
+    realtime-lab/src/experiment_controller.cpp
+    realtime-lab/src/lab_runner.cpp
     realtime-lab/src/realtime_report.cpp
 )
 target_include_directories(vtel_p2 PUBLIC ${VTEL_INCLUDE_DIRS})
-target_link_libraries(vtel_p2 PUBLIC vtel_p1 sqlite3)
+target_include_directories(vtel_p2 PRIVATE ${CMAKE_SOURCE_DIR}/realtime-lab/src)
+target_link_libraries(vtel_p2 PUBLIC vtel_p1 sqlite3 Threads::Threads)
 target_compile_features(vtel_p2 PUBLIC cxx_std_17)
 
 add_executable(engine_scenario runtime/src/engine_scenario.cpp)
@@ -155,6 +162,14 @@ target_link_libraries(p5_protocol_report PRIVATE vtel_p1)
 
 add_executable(p6_realtime_report runtime/src/p6_realtime_report.cpp)
 target_link_libraries(p6_realtime_report PRIVATE vtel_p2)
+
+add_executable(p6_freertos_experiment
+    runtime/src/p6_freertos_experiment.cpp
+    embedded/freertos/src/freertos_sched_experiment.cpp
+)
+target_include_directories(p6_freertos_experiment PRIVATE ${VTEL_INCLUDE_DIRS})
+target_link_libraries(p6_freertos_experiment PRIVATE vtel_build_flags freertos_kernel Threads::Threads pthread)
+target_compile_features(p6_freertos_experiment PRIVATE cxx_std_17)
 
 enable_testing()
 add_subdirectory(tests)

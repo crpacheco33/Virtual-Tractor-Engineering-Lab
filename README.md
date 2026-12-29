@@ -28,7 +28,7 @@ This repository currently contains the **P6 real-time execution lab**. A local b
 | P3 — Interactive Firefox MVP | Complete |
 | P4 — Embedded expansion | Complete |
 | P5 — Automotive protocols | Complete |
-| P6 — Real-time systems | Complete, pending review |
+| P6 — Real-time systems | Complete, including scheduler, inversion, native, and FreeRTOS host experiments |
 | P7 and later | Not started |
 
 P1–P3 are the first usable release. P4 adds additional ECUs and a verified FreeRTOS POSIX host target. P5 adds an educational J1939 subset, selected UDS/ISOBUS learning scenarios, and an optional SocketCAN adapter. P6 adds scheduler modeling and native timing experiments. Missing `vcan`, QEMU, ARM, `SCHED_FIFO`, or `PREEMPT_RT` support is reported as skipped. SPDK remains a later learning milestone.

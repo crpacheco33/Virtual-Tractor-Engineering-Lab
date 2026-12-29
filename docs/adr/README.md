@@ -22,3 +22,4 @@ ADRs record accepted P0 decisions. Later milestones may add ADRs; they should no
 | [0016](0016-p4-freertos-host-target.md) | P4 FreeRTOS host target and additional ECUs | Accepted |
 | [0017](0017-p5-automotive-protocols.md) | P5 educational automotive protocol subset | Accepted |
 | [0018](0018-p6-realtime-lab.md) | P6 real-time execution lab | Accepted |
+| [0019](0019-p6-realtime-lab-upgrade.md) | P6 real-time execution lab upgrade | Accepted |

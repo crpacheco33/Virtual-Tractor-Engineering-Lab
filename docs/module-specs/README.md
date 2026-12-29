@@ -16,6 +16,6 @@ These documents describe responsibilities, public interfaces, architectural boun
 | [p3-firefox-mvp.md](p3-firefox-mvp.md) | Firefox laboratory views, polling, and honesty rules |
 | [p4-embedded-expansion.md](p4-embedded-expansion.md) | Additional ECUs, FreeRTOS host target, and QEMU skip |
 | [p5-automotive-protocols.md](p5-automotive-protocols.md) | Educational J1939, UDS, ISOBUS, and SocketCAN adapter |
-| [p6-realtime-systems.md](p6-realtime-systems.md) | Scheduler model, native measurements, and clock domains |
+| [p6-realtime-systems.md](p6-realtime-systems.md) | Configurable scheduler model, inversion simulation, native measurements, and clock domains |
 
 P1 implements M01–M04. P2 implements M05–M08 and a localhost REST subset of M11. P3 implements the Firefox laboratory UI. P4 adds additional ECUs and the verified FreeRTOS POSIX host target. P5 adds the educational protocol subset and optional SocketCAN adapter. P6 adds the real-time execution lab.
